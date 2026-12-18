@@ -1,55 +1,54 @@
 <p align="center">
-  <img src="./LOGO SpeakFlow.jpg" alt="SpeakFlow Logo" style="width: 100%; height: auto;">
+  <img src="./frontend/public/speakflow-mark.webp" alt="Símbolo do SpeakFlow" width="104">
 </p>
 
-# SpeakFlow - English Dialog Practice
+# SpeakFlow
 
-[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
-[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Groq](https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com/)
-[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+Prática de inglês para falantes de português. Treine uma situação real, ouça como a frase soa e tente responder em voz alta.
 
-Um aplicativo simples e eficaz para praticar conversação em inglês, onde o sistema gera diálogos e você pratica falando em voz alta.
+- **Treino guiado** — pratique no café, no aeroporto e em uma reunião. Cada cenário tem três interações. Ouça a pergunta, formule sua resposta de cabeça e veja um exemplo em inglês. O navegador guarda os cenários concluídos.
+- **Conversa por voz e chat** — a conversa por voz começa cada dia com uma pergunta curta e respostas completas para escolher, ouvir e repetir. Você também pode praticar por texto. A IA responde em inglês e oferece traduções e correções quando cabem. Se precisar de uma ideia, escolha **O que posso dizer?** para ver e ouvir uma sugestão de resposta. Selecione o idioma do microfone antes de falar. Quando uma transcrição precisa de revisão, você pode editar o texto antes de enviá-lo.
+- **Frase rápida** — escreva ou dite o que quer dizer e veja uma formulação natural em inglês, com alternativas quando disponíveis.
 
----
+## Rodar localmente
 
-## Funcionalidades
+Use Node.js 22.12+ e npm. Na raiz do repositório:
 
-* **Diálogos gerados por IA:** Usa Groq (Llama 3.3) ou Google Gemini para criar conversas naturais e contextualizadas.
-* **Interface minimalista:** Foco total no aprendizado, sem distrações.
-* **Controle por ESPAÇO:** Pressione a barra de espaço para avançar no diálogo.
-* **Text-to-Speech:** Ouça a pronúncia correta das frases em inglês.
-* **Tradução inline:** Veja a tradução em português diretamente em cada frase.
-* **Múltiplos tópicos:** Escolha entre viagem, trabalho, restaurante, etc.
-* **Níveis de dificuldade:** Iniciante, intermediário ou avançado.
-* **APIs gratuitas:** Suporte a Groq e Google Gemini (ambas gratuitas).
+```bash
+npm ci --prefix backend
+npm ci --prefix frontend
+npm run build --prefix frontend
+npm start --prefix backend
+```
 
----
+Abra [http://127.0.0.1:3000](http://127.0.0.1:3000) e escolha **Treino guiado** para começar sem chaves ou banco. A leitura em voz alta depende das vozes disponíveis no navegador ou no dispositivo.
 
-## Como Usar
+### Ativar a IA
 
-### 1. Obter API Key (Gratuita)
+Copie `backend/.env.example` para `backend/.env`. Coloque a chave apenas nesse arquivo.
 
-* **Opção A - Groq (Recomendado):**
-  * Acesse `console.groq.com/keys`
-  * Crie uma conta (pode usar Google/GitHub)
-  * Clique em "Create API Key"
-  * Copie a chave (começa com `gsk_`)
+| O que você quer praticar | O que configurar |
+| --- | --- |
+| Chat, texto na conversa por voz e tradução | `GROQ_API_KEY` ou `GEMINI_API_KEY` |
+| Microfone na conversa por voz e na opção **Repetir** | `GROQ_API_KEY` |
+| Histórico no PostgreSQL local | `DATABASE_URL` ou as variáveis `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` e `DB_NAME` |
 
-* **Opção B - Google Gemini:**
-  * Acesse `aistudio.google.com/app/apikey`
-  * Faça login com sua conta Google
-  * Clique em "Create API Key"
-  * Copie a chave (começa com `AIza`)
+Você pode gerar as chaves no [console da Groq](https://console.groq.com/keys) ou no [Google AI Studio](https://aistudio.google.com/app/apikey). Com as duas chaves, o servidor começa pelo provedor definido em `AI_PROVIDER` e tenta o outro caso a primeira chamada falhe. A prática no navegador funciona com o histórico local mesmo sem PostgreSQL.
 
-### 2. Executar o App
+### Desenvolvimento
 
-* **Opção A - Abrir diretamente:** Dê duplo clique no arquivo `index.html`.
-* **Opção B - Com servidor local (recomendado):**
-  ```bash
-  # Com Python
-  python -m http.server 8080
+Em dois terminais, na raiz:
 
-  # Com Node.js
-  npx serve .
+```bash
+npm run dev --prefix backend
+npm run dev --prefix frontend
+```
+
+Acesse a URL indicada pelo Vite. Ele encaminha `/api` ao backend local. Se alterar a porta do backend, defina `SPEAKFLOW_API_TARGET` no ambiente do Vite ou em `frontend/.env`. O frontend também aceita `VITE_API_URL` para uma API em outro endereço. Nesse caso, configure `CORS_ORIGIN` no backend com a origem do frontend.
+
+```bash
+npm test --prefix backend
+npm run lint --prefix frontend
+```
+
+A interface principal fica em `frontend/`. A versão estática anterior continua na raiz do repositório.

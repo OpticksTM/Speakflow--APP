@@ -1,7 +1,7 @@
 // frontend/src/services/api.js
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
-const REQUEST_TIMEOUT_MS = 45000;
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const REQUEST_TIMEOUT_MS = 35000;
 
 // POST em JSON com timeout e mensagens de erro úteis. Devolve o JSON puro da raiz.
 // Em caso de erro, o Error traz: code (ex.: "NO_SPEECH"), status e data (corpo da resposta).
@@ -25,7 +25,7 @@ async function postJson(path, payload) {
         }
 
         if (!response.ok) {
-            const base = (data && data.error) || `Erro ${response.status} ao comunicar com a IA`;
+            const base = (data && (data.error || data.erro)) || `Erro ${response.status} ao comunicar com a IA`;
             const details = data && data.details ? ` (${String(data.details).slice(0, 160)})` : '';
             const error = new Error(base + details);
             error.code = data && data.code;
@@ -58,21 +58,22 @@ export async function sendChatMessage({ message, history = [], persona, topic, l
     return postJson('/chat', {
         message,
         history,
-        provider: provider || config.provider || 'gemini',
+        provider: provider || config.provider,
         persona: persona || config.persona || 'alex',
         topic: topic || config.topic || 'diário',
         level: level || config.level || 'iniciante'
     });
 }
 
-// Voz -> conversa. O servidor transcreve (detecta português/inglês sozinho) e responde.
+// Voz -> conversa. O servidor usa o idioma selecionado para transcrever e responder.
 // Devolve o mesmo formato do chat, mais "heard" (o que foi ouvido).
-export async function sendVoiceMessage({ audio, mimeType, history = [], persona, topic, level, provider, config = {} }) {
+export async function sendVoiceMessage({ audio, mimeType, language, history = [], persona, topic, level, provider, config = {} }) {
     return postJson('/voice', {
         audio,
         mimeType,
+        language,
         history,
-        provider: provider || config.provider || 'gemini',
+        provider: provider || config.provider,
         persona: persona || config.persona || 'alex',
         topic: topic || config.topic || 'diário',
         level: level || config.level || 'iniciante'
@@ -89,7 +90,7 @@ export async function transcribeAudio({ audio, mimeType, language }) {
 export async function translatePhrase({ text, topic, level, provider, config = {} }) {
     return postJson('/translate', {
         text,
-        provider: provider || config.provider || 'gemini',
+        provider: provider || config.provider,
         topic: topic || config.topic || 'diário',
         level: level || config.level || 'iniciante'
     });

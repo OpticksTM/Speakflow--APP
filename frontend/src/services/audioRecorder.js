@@ -40,7 +40,7 @@ export function blobToBase64(blob) {
 // Começa a gravar. Devolve { stop(), cancel() }.
 //   onLevel(0..1)      volume atual, para animar o botão
 //   onAutoStop(motivo) 'stop' (você parou de falar) | 'nospeech' (ninguém falou)
-export async function startRecording({ onLevel, onAutoStop, useVad = true } = {}) {
+export async function startRecording({ onLevel, onAutoStop, useVad = true, silenceMs } = {}) {
     // Criado antes de pedir o microfone, ainda dentro do toque do usuário (exigência do Safari)
     let audioContext = null;
     try {
@@ -51,17 +51,27 @@ export async function startRecording({ onLevel, onAutoStop, useVad = true } = {}
     }
 
     let stream;
+    const releaseCapture = () => {
+        stream?.getTracks().forEach(track => track.stop());
+        if (audioContext && audioContext.close) audioContext.close().catch(() => {});
+    };
     try {
         stream = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
     } catch (error) {
-        if (audioContext && audioContext.close) audioContext.close().catch(() => {});
+        releaseCapture();
         throw error;
     }
 
     const mimeType = pickMimeType();
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    let recorder;
+    try {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch (error) {
+        releaseCapture();
+        throw error;
+    }
     const chunks = [];
     recorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) chunks.push(event.data);
@@ -82,7 +92,7 @@ export async function startRecording({ onLevel, onAutoStop, useVad = true } = {}
         }
     }
 
-    const detector = createVoiceDetector();
+    const detector = createVoiceDetector({ silenceMs });
     let finished = false;
     let frameId = null;
     let maxTimer = null;
@@ -91,8 +101,7 @@ export async function startRecording({ onLevel, onAutoStop, useVad = true } = {}
         finished = true;
         if (frameId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frameId);
         if (maxTimer) clearTimeout(maxTimer);
-        stream.getTracks().forEach(track => track.stop());
-        if (audioContext && audioContext.close) audioContext.close().catch(() => {});
+        releaseCapture();
     };
 
     const tick = () => {
@@ -117,7 +126,12 @@ export async function startRecording({ onLevel, onAutoStop, useVad = true } = {}
         frameId = requestAnimationFrame(tick);
     };
 
-    recorder.start();
+    try {
+        recorder.start();
+    } catch (error) {
+        cleanup();
+        throw error;
+    }
     // Garantia: sem análise de volume, ainda assim a gravação nunca passa de 30 s
     maxTimer = setTimeout(() => {
         if (!finished && onAutoStop) onAutoStop('stop');

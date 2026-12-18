@@ -1,25 +1,49 @@
-// backend/src/services/geminiService.js
-const { GoogleGenAI } = require('@google/genai');
+const { GoogleGenAI, ThinkingLevel } = require('@google/genai');
+const { buildSystemInstruction, buildTurns } = require('../utils/prompt');
+const { parseAiJson, normalizeAiResponse } = require('../utils/aiJson');
+const { buildTranslateInstruction, normalizeTranslation } = require('../utils/translate');
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
-async function getGeminiChatCompletion(userMessage) {
-    try {
-        const response = await ai.models.generateContent({
-            model: 'gemini-3.8-flash',
-            contents: userMessage,
-        });
+let client;
+async function generate(contents, config = {}) {
+    client ??= new GoogleGenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        httpOptions: { timeout: 10000, retryOptions: { attempts: 1 } }
+    });
 
-        if (response && response.text) {
-            return response.text;
+    const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+    const response = await client.models.generateContent({
+        model,
+        contents,
+        config: {
+            maxOutputTokens: 1024,
+            ...(model === DEFAULT_MODEL ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+            ...config
         }
-
-        return "Sem resposta detalhada do Gemini.";
-        
-    } catch (error) {
-        console.error("Erro detalhado do Gemini:", JSON.stringify(error, null, 2));
-        throw error;
-    }
+    });
+    return response.text;
 }
 
-module.exports = { getGeminiChatCompletion };
+async function getGeminiChatCompletion(message, context) {
+    const contents = buildTurns(context.history, message).map(({ role, content }) => ({
+        role: role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: content }]
+    }));
+
+    const raw = await generate(contents, {
+        systemInstruction: buildSystemInstruction(context),
+        responseMimeType: 'application/json'
+    });
+    return normalizeAiResponse(parseAiJson(raw), message);
+}
+
+async function getGeminiTranslation(text, context) {
+    const raw = await generate(text, {
+        systemInstruction: buildTranslateInstruction(context),
+        responseMimeType: 'application/json'
+    });
+    return normalizeTranslation(parseAiJson(raw), text);
+}
+
+module.exports = { getGeminiChatCompletion, getGeminiTranslation, getGeminiText: generate };

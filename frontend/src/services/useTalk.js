@@ -6,56 +6,22 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { sendChatMessage, sendVoiceMessage, transcribeAudio } from './api';
 import { startRecording, isRecordingSupported, blobToBase64 } from './audioRecorder';
 import { compareSpeech } from './speechMatch';
+import { withDailyOpening } from './dailyOpening';
 
 const STORAGE_KEY = 'speakflow_talk_v1';
 const MAX_SAVED_TURNS = 40;
 const MAX_HISTORY_MESSAGES = 20;
 
+function isBeginner(level) {
+    return /^(inic|begin)/i.test(String(level || ''));
+}
+
 // Quanto mais iniciante, mais devagar a IA fala
 function rateForLevel(level) {
     const key = String(level || '').toLowerCase();
-    if (key.startsWith('inic')) return 0.8;
+    if (isBeginner(key)) return 0.8;
     if (key.startsWith('avan')) return 1;
     return 0.9;
-}
-
-function buildGreeting(persona) {
-    const p = String(persona || '').toLowerCase();
-    const base = { id: 'greeting', role: 'ai', status: 'done' };
-
-    if (p.includes('sarah')) {
-        return {
-            ...base,
-            text: "Hello! I'm Ms. Sarah, your English teacher. What would you like to practice today?",
-            translation: 'Olá! Eu sou a Ms. Sarah, sua professora de inglês. O que você gostaria de praticar hoje?',
-            suggestions: [
-                { en: 'I want to practice speaking.', pt: 'Quero praticar a fala.' },
-                { en: 'Can you help me with my grammar?', pt: 'Você pode me ajudar com a gramática?' }
-            ]
-        };
-    }
-
-    if (p.includes('smith')) {
-        return {
-            ...base,
-            text: "Good morning. I'm Mr. Smith. Shall we begin? Tell me a little about your work.",
-            translation: 'Bom dia. Eu sou o Sr. Smith. Vamos começar? Fale um pouco sobre o seu trabalho.',
-            suggestions: [
-                { en: 'I work in sales.', pt: 'Eu trabalho com vendas.' },
-                { en: 'I would like to improve my business English.', pt: 'Eu gostaria de melhorar meu inglês de negócios.' }
-            ]
-        };
-    }
-
-    return {
-        ...base,
-        text: 'Hi! My name is Alex. Tell me, how is your day going so far?',
-        translation: 'Oi! Meu nome é Alex. Me conta, como está indo o seu dia até agora?',
-        suggestions: [
-            { en: 'My day is going great, and yours?', pt: 'Meu dia está indo ótimo, e o seu?' },
-            { en: 'I want to practice my English with you.', pt: 'Quero praticar meu inglês com você.' }
-        ]
-    };
 }
 
 function loadTurns() {
@@ -72,16 +38,35 @@ function loadTurns() {
 
 function saveTurns(turns) {
     try {
-        const doneTurns = turns.filter(turn => turn.status === 'done').slice(-MAX_SAVED_TURNS);
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doneTurns));
+        const doneTurns = turns.filter(turn => turn.status === 'done');
+        const latestOpening = doneTurns.findLast(turn => Number.isInteger(turn.dailyDay));
+        const recent = doneTurns.slice(-MAX_SAVED_TURNS);
+        if (latestOpening && !recent.includes(latestOpening)) {
+            recent.splice(0, 1, latestOpening);
+        }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
     } catch {
         // armazenamento indisponível: segue sem salvar
     }
 }
 
+function withoutReplacedTurn(turns, turnId) {
+    if (!turnId) return turns;
+    const index = turns.findIndex(turn => turn.id === turnId);
+    if (index < 0) return turns;
+    const turn = turns[index];
+    const next = turns.slice(index + 1);
+    if (turn.status === 'done' && next.every(item => item.role === 'ai' && !Number.isInteger(item.dailyDay))) {
+        return turns.slice(0, index);
+    }
+    return turns.filter(item => item.id !== turnId);
+}
+
 // Histórico enviado à IA: o que você disse (em inglês, quando possível) e o que ela respondeu
 function buildHistory(turns) {
+    const start = turns.findLastIndex(turn => Number.isInteger(turn.dailyDay));
     return turns
+        .slice(Math.max(0, start))
         .filter(turn => turn.status !== 'pending' && turn.status !== 'error')
         .map(turn => (
             turn.role === 'ai'
@@ -102,10 +87,10 @@ function micErrorMessage(error) {
     return 'Não foi possível acessar o microfone.';
 }
 
-function isTypingTarget(el) {
-    if (!el) return false;
-    const tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+function isInteractiveTarget(target) {
+    return target instanceof HTMLElement && (
+        target.isContentEditable || Boolean(target.closest('button, a[href], input, textarea, select, [role="button"]'))
+    );
 }
 
 let idCounter = 0;
@@ -115,10 +100,7 @@ function newId(prefix) {
 }
 
 export default function useTalk(settings) {
-    const [turns, setTurns] = useState(() => {
-        const saved = loadTurns();
-        return saved.length > 0 ? saved : [buildGreeting(settings && settings.persona)];
-    });
+    const [turns, setTurns] = useState(() => withDailyOpening(loadTurns(), settings?.topic));
     const [phase, setPhaseState] = useState('idle'); // idle | listening | processing | speaking | practicing
     const [level, setLevel] = useState(0);
     const [practice, setPractice] = useState(null); // { turnId, heard, words, score }
@@ -130,6 +112,7 @@ export default function useTalk(settings) {
     const turnsRef = useRef(turns);
     const phaseRef = useRef('idle');
     const recorderRef = useRef(null);
+    const recordingAttemptRef = useRef(0);
     const speakTokenRef = useRef(0);
     const unlockedRef = useRef(false);
     const mountedRef = useRef(true);
@@ -147,6 +130,20 @@ export default function useTalk(settings) {
         turnsRef.current = turns;
         saveTurns(turns);
     }, [turns]);
+
+    useEffect(() => {
+        const refreshOpening = () => {
+            if (document.visibilityState === 'visible' && phaseRef.current === 'idle') {
+                setTurns(previous => withDailyOpening(previous, settingsRef.current?.topic));
+            }
+        };
+        window.addEventListener('focus', refreshOpening);
+        document.addEventListener('visibilitychange', refreshOpening);
+        return () => {
+            window.removeEventListener('focus', refreshOpening);
+            document.removeEventListener('visibilitychange', refreshOpening);
+        };
+    }, []);
 
     const setPhase = useCallback((next) => {
         phaseRef.current = next;
@@ -235,7 +232,8 @@ export default function useTalk(settings) {
                 userLanguage: 'en',
                 english: heard,
                 portuguese: userTranslation,
-                correction: typeof data.correction === 'string' ? data.correction.trim() : ''
+                correction: typeof data.correction === 'string' ? data.correction.trim() : '',
+                correctionTip: typeof data.correctionTip === 'string' ? data.correctionTip.trim() : ''
             };
 
         const aiTurn = {
@@ -271,15 +269,18 @@ export default function useTalk(settings) {
             return;
         }
 
-        const heard = error && error.data && error.data.heard;
+        const heard = typeof error?.data?.heard === 'string' ? error.data.heard : '';
+        const needsReview = error?.code === 'REVIEW_TRANSCRIPT' && Boolean(heard);
         setTurns(prev => prev.map(turn => (
-            turn.id === userTurnId ? { ...turn, heard: heard || turn.heard, status: 'error' } : turn
+            turn.id === userTurnId
+                ? { ...turn, heard: heard || turn.heard, status: 'error', needsReview }
+                : turn
         )));
-        setErrorMessage((error && error.message) || 'Erro ao comunicar com a IA.');
+        setErrorMessage(needsReview ? '' : error?.message || 'Erro ao comunicar com a IA.');
     }, [setPhase]);
 
     // ---------- Texto digitado ----------
-    const sendText = useCallback(async (rawText) => {
+    const sendText = useCallback(async (rawText, replacesTurnId) => {
         const text = String(rawText || '').trim();
         if (!text) return;
         const current = phaseRef.current;
@@ -290,8 +291,11 @@ export default function useTalk(settings) {
         setPhase('processing');
 
         const userTurnId = newId('user');
-        const history = buildHistory(turnsRef.current);
-        setTurns(prev => [...prev, { id: userTurnId, role: 'user', heard: text, status: 'pending' }]);
+        const history = buildHistory(withoutReplacedTurn(turnsRef.current, replacesTurnId));
+        setTurns(prev => [
+            ...withoutReplacedTurn(prev, replacesTurnId),
+            { id: userTurnId, role: 'user', heard: text, status: 'pending', source: 'text' }
+        ]);
 
         try {
             const cfg = settingsRef.current || {};
@@ -303,14 +307,14 @@ export default function useTalk(settings) {
                 level: cfg.level,
                 provider: cfg.provider
             });
-            applyResult(userTurnId, text, data);
+            if (mountedRef.current) applyResult(userTurnId, text, data);
         } catch (error) {
-            handleSendError(userTurnId, error);
+            if (mountedRef.current) handleSendError(userTurnId, error);
         }
     }, [applyResult, handleSendError, setPhase, stopSpeaking]);
 
     // ---------- Voz digitada pelo microfone ----------
-    const processVoice = useCallback(async ({ blob, mimeType }) => {
+    const processVoice = useCallback(async ({ blob, mimeType }, language) => {
         if (!blob || blob.size < 1) {
             setPhase('idle');
             return;
@@ -319,7 +323,7 @@ export default function useTalk(settings) {
         setPhase('processing');
         const userTurnId = newId('user');
         const history = buildHistory(turnsRef.current);
-        setTurns(prev => [...prev, { id: userTurnId, role: 'user', heard: '', status: 'pending' }]);
+        setTurns(prev => [...prev, { id: userTurnId, role: 'user', heard: '', status: 'pending', source: 'voice' }]);
 
         try {
             const audio = await blobToBase64(blob);
@@ -327,15 +331,16 @@ export default function useTalk(settings) {
             const data = await sendVoiceMessage({
                 audio,
                 mimeType,
+                language,
                 history,
                 persona: cfg.persona,
                 topic: cfg.topic,
                 level: cfg.level,
                 provider: cfg.provider
             });
-            applyResult(userTurnId, data.heard || '', data);
+            if (mountedRef.current) applyResult(userTurnId, data.heard || '', data);
         } catch (error) {
-            handleSendError(userTurnId, error);
+            if (mountedRef.current) handleSendError(userTurnId, error);
         }
     }, [applyResult, handleSendError, setPhase]);
 
@@ -352,7 +357,7 @@ export default function useTalk(settings) {
             const audio = await blobToBase64(blob);
             const { text } = await transcribeAudio({ audio, mimeType, language: 'en' });
             const { words, score } = compareSpeech(target.english, text);
-            setPractice({ turnId: target.id, heard: text, words, score });
+            setPractice({ turnId: target.id, expected: target.english, heard: text, words, score });
         } catch (error) {
             console.error('Erro no treino:', error);
             setErrorMessage(
@@ -404,7 +409,7 @@ export default function useTalk(settings) {
         if (mode === 'practicing') {
             await processPractice(recording);
         } else {
-            await processVoice(recording);
+            await processVoice(recording, recorder.language);
         }
     }, [processPractice, processVoice, setPhase]);
 
@@ -430,12 +435,21 @@ export default function useTalk(settings) {
         setErrorMessage('');
         setPhase(mode === 'practice' ? 'practicing' : 'listening');
 
+        const attempt = ++recordingAttemptRef.current;
+        const language = settingsRef.current?.voiceInputLanguage === 'pt' ? 'pt' : 'en';
         try {
-            recorderRef.current = await startRecording({
+            const recorder = await startRecording({
+                silenceMs: mode === 'talk' && isBeginner(settingsRef.current?.level) ? 2200 : undefined,
                 onLevel: handleLevel,
                 onAutoStop: (verdict) => finishRecordingRef.current(verdict)
             });
+            if (attempt !== recordingAttemptRef.current) {
+                recorder.cancel();
+                return;
+            }
+            recorderRef.current = { ...recorder, language };
         } catch (error) {
+            if (attempt !== recordingAttemptRef.current) return;
             console.error('Erro ao iniciar a gravação:', error);
             recorderRef.current = null;
             setPhase('idle');
@@ -458,12 +472,17 @@ export default function useTalk(settings) {
         startListening('talk');
     }, [startListening]);
 
-    const practiceTurn = useCallback((turnId) => {
+    const practiceTurn = useCallback((turnId, phrase) => {
         const turn = turnsRef.current.find(item => item.id === turnId);
-        if (!turn || !turn.english) return;
-        practiceTargetRef.current = turn;
+        const english = phrase || turn?.correction || turn?.english;
+        if (!turn || !english) return;
+        practiceTargetRef.current = { id: turnId, english };
         startListening('practice');
     }, [startListening]);
+
+    const dismissTranscript = useCallback((turnId) => {
+        setTurns(previous => previous.filter(turn => turn.id !== turnId));
+    }, []);
 
     const retryTurn = useCallback((turnId) => {
         const turn = turnsRef.current.find(item => item.id === turnId);
@@ -473,6 +492,7 @@ export default function useTalk(settings) {
     }, [sendText]);
 
     const clearConversation = useCallback(() => {
+        recordingAttemptRef.current += 1;
         stopSpeaking();
         if (recorderRef.current) {
             recorderRef.current.cancel();
@@ -482,7 +502,7 @@ export default function useTalk(settings) {
         setLevel(0);
         setPractice(null);
         setErrorMessage('');
-        setTurns([buildGreeting(settingsRef.current && settingsRef.current.persona)]);
+        setTurns(withDailyOpening([], settingsRef.current?.topic));
     }, [setPhase, stopSpeaking]);
 
     const replayLast = useCallback(() => {
@@ -497,19 +517,16 @@ export default function useTalk(settings) {
     // ---------- Barra de espaço (computador) ----------
     useEffect(() => {
         const handleKeyDown = (event) => {
-            if (event.code !== 'Space' || isTypingTarget(event.target)) return;
+            if (event.code !== 'Space' || isInteractiveTarget(event.target)) return;
 
             event.preventDefault(); // evita rolar a página
             if (event.repeat) return; // segurar a tecla não deve alternar várias vezes
-
-            // Tira o foco de botões para a barra de espaço não "clicar" neles também
-            if (event.target && event.target.tagName === 'BUTTON') event.target.blur();
 
             toggleTalk();
         };
 
         const handleKeyUp = (event) => {
-            if (event.code === 'Space' && !isTypingTarget(event.target)) event.preventDefault();
+            if (event.code === 'Space' && !isInteractiveTarget(event.target)) event.preventDefault();
         };
 
         window.addEventListener('keydown', handleKeyDown);
@@ -525,6 +542,7 @@ export default function useTalk(settings) {
         mountedRef.current = true;
         return () => {
             mountedRef.current = false;
+            recordingAttemptRef.current += 1;
             speakTokenRef.current += 1;
             if (recorderRef.current) {
                 recorderRef.current.cancel();
@@ -548,6 +566,7 @@ export default function useTalk(settings) {
         sendText,
         practiceTurn,
         retryTurn,
+        dismissTranscript,
         clearConversation,
         replayLast,
         stopSpeaking,

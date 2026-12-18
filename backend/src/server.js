@@ -1,91 +1,253 @@
+const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
-const { createTables } = require('./models/initDb');
 const db = require('./config/db');
-const { getGroqChatCompletion } = require('./services/groqService');
-const { getGeminiChatCompletion } = require('./services/geminiService');
+const { createTables } = require('./models/initDb');
+const { getGroqChatCompletion, getGroqTranslation } = require('./services/groqService');
+const { getGeminiChatCompletion, getGeminiTranslation, getGeminiText } = require('./services/geminiService');
+const { transcribeAudio, TranscriptionError } = require('./services/transcribeService');
 
-const app = express();
-app.use(express.json());
-app.use(cors());
+const providers = {
+    gemini: { key: 'GEMINI_API_KEY', chat: getGeminiChatCompletion, translate: getGeminiTranslation },
+    groq: { key: 'GROQ_API_KEY', chat: getGroqChatCompletion, translate: getGroqTranslation }
+};
 
-const PORT = process.env.PORT || 3000;
+class RequestError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
 
-// Inicializa as tabelas e o utilizador padrão ao arrancar o servidor
-createTables();
+function readText(value) {
+    return typeof value === 'string' ? value.trim() : '';
+}
 
-// Rota para o Groq
-app.post('/api/chat', async (req, res) => {
+function readContext(body) {
+    const config = body.config || {};
+    return {
+        persona: body.persona || config.persona,
+        topic: body.topic || config.topic,
+        level: body.level || config.level,
+        history: body.history || config.history
+    };
+}
+
+function transcriptionPrompt(body) {
+    if (body.language === 'pt') return 'Conversa do dia a dia em português brasileiro.';
+    if (body.language !== 'en') return undefined;
+
+    const { history } = readContext(body);
+    const previous = Array.isArray(history)
+        ? history.slice(-12).findLast(turn => ['assistant', 'model', 'ai'].includes(turn?.role))
+        : undefined;
+    const context = readText(previous?.content || previous?.text).replace(/\s+/g, ' ').slice(0, 160);
+    return context ? 'Everyday English conversation. ' + context : 'Everyday English conversation.';
+}
+
+function configuredProviders() {
+    return Object.keys(providers).filter(name => Boolean(process.env[providers[name].key]));
+}
+
+function sendAiError(res, error, heard) {
+    const known = error instanceof RequestError;
+    if (!known) console.warn('Falha na IA:', error.name, error.status || error.code || '');
+    return res.status(known ? error.status : 502).json({
+        error: known ? error.message : 'A IA não conseguiu responder agora. Tente novamente.',
+        ...(heard ? { heard } : {})
+    });
+}
+
+let tablesReady;
+function ensureTables() {
+    tablesReady ??= createTables().catch(error => {
+        tablesReady = null;
+        throw error;
+    });
+    return tablesReady;
+}
+
+async function saveConversation(userId, provider, prompt, result) {
+    if (!db.enabled) return;
     try {
-        const { message, userId = 1 } = req.body;
-        
-        // Validação de erro de input (retorna 400 se a mensagem não existir)
-        if (!message) {
-            return res.status(400).json({ erro: 'A mensagem é obrigatória.' });
-        }
-
-        const aiResponse = await getGroqChatCompletion(message);
-
-        // Grava no PostgreSQL
+        await ensureTables();
         await db.query(
             'INSERT INTO conversations (user_id, ai_model, prompt, response) VALUES ($1, $2, $3, $4)',
-            [userId, 'groq', message, aiResponse]
+            [userId ?? 1, provider, prompt, typeof result === 'string' ? result : JSON.stringify(result)]
         );
-
-        res.json({ response: aiResponse });
     } catch (error) {
-        console.error('Erro na rota /api/chat:', error);
-        res.status(500).json({ erro: 'Falha ao se comunicar com o Groq.' });
+        console.warn('Não foi possível salvar a conversa:', error.code || error.name);
     }
-});
+}
 
-// Rota para o Gemini
-app.post('/api/gemini', async (req, res) => {
-    try {
-        const { message, userId = 1 } = req.body;
-        
-        // Validação de erro de input (retorna 400 se a mensagem não existir)
-        if (!message) {
-            return res.status(400).json({ erro: 'A mensagem é obrigatória.' });
+async function callAi(operation, text, body, { voiceTranscript = false } = {}) {
+    const active = configuredProviders();
+    const requested = readText(body.provider || body.config?.provider).toLowerCase();
+    if (requested && !Object.hasOwn(providers, requested)) {
+        throw new RequestError(400, 'Provedor de IA inválido.');
+    }
+    if (active.length === 0) {
+        throw new RequestError(503, 'Configure GROQ_API_KEY ou GEMINI_API_KEY no backend.');
+    }
+
+    const preference = requested || process.env.AI_PROVIDER || 'groq';
+    if (active.includes(preference)) {
+        active.splice(active.indexOf(preference), 1);
+        active.unshift(preference);
+    }
+
+    const context = { ...readContext(body), voiceTranscript };
+    let lastError;
+    for (const provider of active) {
+        try {
+            const result = await providers[provider][operation](text, context);
+            void saveConversation(body.userId, provider, text, result);
+            return result;
+        } catch (error) {
+            lastError = error;
+            console.warn('Provedor indisponível:', provider, error.status || error.code || error.name);
         }
-
-        const aiResponse = await getGeminiChatCompletion(message);
-
-        // Grava no PostgreSQL
-        await db.query(
-            'INSERT INTO conversations (user_id, ai_model, prompt, response) VALUES ($1, $2, $3, $4)',
-            [userId, 'gemini', message, aiResponse]
-        );
-
-        res.json({ response: aiResponse });
-    } catch (error) {
-        console.error('Erro detalhado do Gemini:', JSON.stringify(error, null, 2));
-        res.status(500).json({ erro: 'Falha ao se comunicar com o Gemini.' });
     }
-});
+    throw lastError;
+}
 
-// Rota para listar o histórico de conversas do utilizador
-app.get('/api/conversations/:userId', async (req, res) => {
-    try {
-        const { userId } = req.params;
-
-        const result = await db.query(
-            'SELECT id, ai_model, prompt, response, created_at FROM conversations WHERE user_id = $1 ORDER BY created_at DESC',
-            [userId]
-        );
-
-        res.json({
-            total: result.rows.length,
-            conversations: result.rows
+function sendTranscriptionError(res, error) {
+    if (error instanceof TranscriptionError) {
+        return res.status(error.status).json({
+            error: error.message,
+            code: error.code,
+            ...(error.heard ? { heard: error.heard } : {})
         });
-    } catch (error) {
-        console.error('Erro ao buscar histórico:', error);
-        res.status(500).json({ erro: 'Falha ao recuperar o histórico de conversas.' });
     }
-});
+    console.warn('Falha na transcrição:', error.name, error.status || error.code || '');
+    return res.status(502).json({ error: 'Não foi possível transcrever o áudio. Tente novamente.' });
+}
 
-app.listen(PORT, () => {
-    console.log(`Servidor a correr na porta ${PORT}`);
-});
+function createApp() {
+    const app = express();
+    if (process.env.CORS_ORIGIN) app.use(cors({ origin: process.env.CORS_ORIGIN }));
+
+    const textJson = express.json({ limit: '128kb' });
+    const audioJson = express.json({ limit: '12mb' });
+
+    app.get('/api/health', (req, res) => {
+        res.json({ ok: true, providers: configuredProviders(), transcription: Boolean(process.env.GROQ_API_KEY) });
+    });
+
+    app.post('/api/chat', textJson, async (req, res) => {
+        const body = req.body || {};
+        const message = readText(body.message);
+        if (!message || message.length > 2000) {
+            return res.status(400).json({ error: 'Envie uma mensagem de até 2.000 caracteres.' });
+        }
+        try {
+            const result = await callAi('chat', message, body);
+            return res.json({ ...result, response: result.reply });
+        } catch (error) {
+            return sendAiError(res, error);
+        }
+    });
+
+    app.post('/api/translate', textJson, async (req, res) => {
+        const body = req.body || {};
+        const text = readText(body.text);
+        if (!text || text.length > 600) {
+            return res.status(400).json({ error: 'Envie um texto de até 600 caracteres.' });
+        }
+        try {
+            return res.json(await callAi('translate', text, body));
+        } catch (error) {
+            return sendAiError(res, error);
+        }
+    });
+
+    app.post('/api/transcribe', audioJson, async (req, res) => {
+        try {
+            return res.json(await transcribeAudio(req.body || {}));
+        } catch (error) {
+            return sendTranscriptionError(res, error);
+        }
+    });
+
+    app.post('/api/voice', audioJson, async (req, res) => {
+        const body = req.body || {};
+        let heard;
+        try {
+            ({ text: heard } = await transcribeAudio(
+                { audio: body.audio, mimeType: body.mimeType, language: body.language },
+                { prompt: transcriptionPrompt(body), review: true }
+            ));
+        } catch (error) {
+            return sendTranscriptionError(res, error);
+        }
+        try {
+            return res.json({ heard, ...await callAi('chat', heard, body, { voiceTranscript: true }) });
+        } catch (error) {
+            return sendAiError(res, error, heard);
+        }
+    });
+
+    app.post('/api/gemini', textJson, async (req, res) => {
+        const message = readText(req.body?.message);
+        if (!message || message.length > 2000) {
+            return res.status(400).json({ error: 'Envie uma mensagem de até 2.000 caracteres.' });
+        }
+        if (!process.env.GEMINI_API_KEY) {
+            return res.status(503).json({ error: 'Configure GEMINI_API_KEY no backend.' });
+        }
+        try {
+            const response = await getGeminiText(message);
+            void saveConversation(req.body.userId, 'gemini', message, response);
+            return res.json({ response });
+        } catch (error) {
+            return sendAiError(res, error);
+        }
+    });
+
+    app.get('/api/conversations/:userId', async (req, res) => {
+        if (!db.enabled) return res.status(503).json({ error: 'O histórico do servidor requer PostgreSQL.' });
+        try {
+            await ensureTables();
+            const result = await db.query(
+                'SELECT id, ai_model, prompt, response, created_at FROM conversations WHERE user_id = $1 ORDER BY created_at DESC',
+                [req.params.userId]
+            );
+            return res.json({ total: result.rows.length, conversations: result.rows });
+        } catch (error) {
+            console.warn('Falha ao buscar histórico:', error.code || error.name);
+            return res.status(500).json({ error: 'Não foi possível recuperar o histórico.' });
+        }
+    });
+
+    app.use('/api', (req, res) => res.status(404).json({ error: 'Rota da API desconhecida.' }));
+    app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+    app.use((error, req, res, next) => {
+        if (res.headersSent) return next(error);
+        if (error.type === 'entity.too.large') {
+            const audio = ['/api/voice', '/api/transcribe'].includes(req.path);
+            return res.status(413).json(audio
+                ? { error: 'Áudio muito longo. Fale frases mais curtas.', code: 'AUDIO_TOO_LARGE' }
+                : { error: 'Requisição muito grande.' });
+        }
+        if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.' });
+        console.warn('Erro no servidor:', error.name, error.code || '');
+        return res.status(500).json({ error: 'Erro interno do servidor.' });
+    });
+
+    return app;
+}
+
+if (require.main === module) {
+    const port = Number(process.env.PORT || 3000);
+    const host = process.env.HOST || '127.0.0.1';
+    const server = createApp().listen(port, host);
+    server.once('listening', () => console.log('SpeakFlow em http://' + host + ':' + port));
+    server.once('error', error => {
+        console.error('Não foi possível iniciar o SpeakFlow:', error.code || error.name);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { createApp };
