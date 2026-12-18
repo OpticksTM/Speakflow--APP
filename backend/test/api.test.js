@@ -42,6 +42,9 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     let groqCalls = 0;
     let geminiCalls = 0;
     let lastChatRequest;
+    let lastTranscriptionRequest;
+    const defaultTranscription = { text: phrase.original, segments: [{ no_speech_prob: 0.1 }] };
+    let transcription = defaultTranscription;
     const mockProvider = http.createServer(async (req, res) => {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -51,7 +54,8 @@ test('API conecta os fluxos de prática aos provedores', async t => {
         if (req.url === '/openai/v1/audio/transcriptions') {
             assert.match(body, /whisper-large-v3-turbo/);
             assert.match(body, /audio\.webm/);
-            res.end(JSON.stringify({ text: phrase.original, segments: [{ no_speech_prob: 0.1 }] }));
+            lastTranscriptionRequest = body;
+            res.end(JSON.stringify(transcription));
         } else if (req.url === '/openai/v1/chat/completions') {
             groqCalls += 1;
             lastChatRequest = JSON.parse(body);
@@ -109,6 +113,7 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     assert.equal(lastChatRequest.messages.filter(turn => turn.content === phrase.original).length, 1);
     assert.equal(lastChatRequest.messages.some(turn => turn.content === 'historic turn 0'), false);
     assert.equal(lastChatRequest.model, 'openai/gpt-oss-20b');
+    assert.doesNotMatch(lastChatRequest.messages[0].content, /speech-to-text transcript/);
 
     const translated = await post('translate', { text: phrase.original });
     assert.equal(translated.english, phrase.english);
@@ -116,6 +121,29 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     assert.equal((await post('translate', { text: 'a'.repeat(601) }, 400)).english, undefined);
     assert.deepEqual(await post('transcribe', voice), { text: phrase.original });
     assert.deepEqual(await post('voice', voice), { heard: phrase.original, ...chat });
+    assert.match(lastChatRequest.messages[0].content, /speech-to-text transcript/);
+
+    const tea = { ...voice, language: 'en', history: [{ role: 'model', content: 'What do you like to drink?' }] };
+    transcription = { text: 'A cup of tea.', language: 'english', segments: [{ avg_logprob: -0.15 }] };
+    assert.equal((await post('voice', tea)).heard, 'A cup of tea.');
+    assert.match(lastTranscriptionRequest, /name="language"\r\n\r\nen\r\n/);
+    assert.match(lastTranscriptionRequest, /What do you like to drink\?/);
+
+    const beforeReview = groqCalls;
+    transcription = { text: 'Akürb auf Ziel.', language: 'german', segments: [{ avg_logprob: -0.2 }] };
+    const wrongLanguage = await post('voice', tea, 422);
+    assert.equal(wrongLanguage.code, 'REVIEW_TRANSCRIPT');
+    assert.equal(wrongLanguage.heard, transcription.text);
+
+    transcription = { text: 'A cake of tea.', language: 'english', segments: [{ avg_logprob: -1.02 }] };
+    assert.equal((await post('voice', tea, 422)).code, 'REVIEW_TRANSCRIPT');
+    assert.equal(groqCalls, beforeReview);
+
+    transcription = { ...defaultTranscription, language: 'portuguese' };
+    assert.equal((await post('voice', { ...voice, language: 'pt' })).heard, phrase.original);
+    assert.match(lastTranscriptionRequest, /name="language"\r\n\r\npt\r\n/);
+    transcription = defaultTranscription;
+
 
     rejectGroq = true;
     const previousGroqCalls = groqCalls;
@@ -126,4 +154,25 @@ test('API conecta os fluxos de prática aos provedores', async t => {
 
     process.env.GEMINI_API_KEY = '';
     assert.equal((await post('voice', voice, 502)).heard, phrase.original);
+});
+
+test('não apresenta a própria transcrição como tradução', () => {
+    const { normalizeAiResponse } = require('../src/utils/aiJson');
+    const heard = 'I am little Buzzy.';
+    const result = normalizeAiResponse({ ...chat, userTranslation: heard }, heard);
+    assert.equal(result.userTranslation, '');
+});
+
+test('conserva a explicação quando há uma correção útil', () => {
+    const { normalizeAiResponse } = require('../src/utils/aiJson');
+    const response = {
+        ...chat,
+        userLanguage: 'en',
+        correction: 'He goes to work every day.',
+        correctionTip: 'Com he, use goes.'
+    };
+    assert.equal(normalizeAiResponse(response, 'He go to work every day.').correctionTip, response.correctionTip);
+    const englishTip = { ...response, correctionTip: 'Use goes for third person singular.' };
+    assert.equal(normalizeAiResponse(englishTip, 'He go to work every day.').correctionTip, 'Use “goes” em vez de “go”.');
+    assert.equal(normalizeAiResponse(response, 'He goes to work every day.').correctionTip, undefined);
 });

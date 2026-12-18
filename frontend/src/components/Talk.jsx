@@ -2,6 +2,9 @@
 // Tela principal: toque no microfone e fale em português ou inglês. A IA responde em inglês.
 import React, { useState, useRef, useEffect } from 'react';
 import useTalk from '../services/useTalk';
+import Brand from './Brand';
+
+const mascot = import.meta.env.BASE_URL + 'speakflow-mascot.webp';
 
 /* ------------------------------------------------------------------ */
 /* Animações em CSS puro (não exige configuração extra do Tailwind)    */
@@ -16,8 +19,8 @@ const TALK_STYLES = `
     50%      { transform: scaleY(1); }
 }
 @keyframes st-breathe {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(45, 197, 244, 0.35), 0 10px 30px -8px rgba(45, 197, 244, 0.45); }
-    50%      { box-shadow: 0 0 0 14px rgba(45, 197, 244, 0), 0 10px 40px -8px rgba(45, 197, 244, 0.6); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(142, 225, 198, 0.35), 0 10px 30px -8px rgba(142, 225, 198, 0.45); }
+    50%      { box-shadow: 0 0 0 14px rgba(142, 225, 198, 0), 0 10px 40px -8px rgba(142, 225, 198, 0.6); }
 }
 .st-rise     { animation: st-rise 0.35s ease-out both; }
 .st-wave-bar { animation: st-wave 1s ease-in-out infinite; transform-origin: center; }
@@ -31,12 +34,10 @@ const TALK_STYLES = `
 }
 `;
 
-const FONT_STACK = "Inter, Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-
-const GRADIENT_PRIMARY = 'linear-gradient(135deg, #1FA9E0, #3CCFC0)'; // ciano -> verde-água (a onda e o ponto do logo)
-const GRADIENT_BUBBLE = 'linear-gradient(135deg, #1B5FA8, #1384BE)'; // azul-marinho -> azul (balão de quem fala, texto branco legível)
+const GRADIENT_PRIMARY = 'linear-gradient(135deg, #24635c, #2c8579)';
+const GRADIENT_BUBBLE = 'linear-gradient(135deg, #1d394a, #1c4c46)';
 const GRADIENT_ROSE = 'linear-gradient(135deg, #e11d48, #f43f5e)';
-const GRADIENT_ACCENT = 'linear-gradient(135deg, #1D6FD0, #2DC5F4)'; // azul -> ciano (botões e seleções)
+const GRADIENT_ACCENT = 'linear-gradient(135deg, #24635c, #2c8579)';
 
 const PERSONA_OPTIONS = [
     { value: 'alex', label: 'Alex', role: 'Amigo casual' },
@@ -54,6 +55,11 @@ const LEVEL_OPTIONS = [
     { value: 'iniciante', label: 'Iniciante' },
     { value: 'intermediário', label: 'Intermediário' },
     { value: 'avançado', label: 'Avançado' }
+];
+
+const CONVERSATION_HINTS = [
+    { en: 'Could you say that again, please?', pt: 'Você poderia repetir, por favor?' },
+    { en: 'Give me a moment, please.', pt: 'Só um momento, por favor.' }
 ];
 
 function findOption(options, value) {
@@ -211,7 +217,7 @@ function SmallPill({ onClick, disabled, label, children }) {
             type="button"
             onClick={onClick}
             disabled={disabled}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-xs font-semibold text-slate-200 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-xs font-semibold text-slate-200 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-40"
         >
             {children}
             {label}
@@ -227,7 +233,7 @@ function IconCircleButton({ onClick, label, disabled, children }) {
             disabled={disabled}
             title={label}
             aria-label={label}
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-40"
         >
             {children}
         </button>
@@ -238,7 +244,6 @@ function IconCircleButton({ onClick, label, disabled, children }) {
 /* Microfone grande                                                    */
 /* ------------------------------------------------------------------ */
 const STATUS_TEXT = {
-    idle: 'Toque e fale em português ou inglês',
     listening: 'Ouvindo… toque para enviar',
     practicing: 'Repita a frase em inglês…',
     processing: 'Pensando…',
@@ -276,7 +281,7 @@ function MicButton({ phase, level, onClick }) {
                 onClick={onClick}
                 disabled={isProcessing}
                 aria-label={label}
-                className={`relative flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white shadow-xl transition-transform duration-200 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 active:scale-95 disabled:cursor-wait ${
+                className={`relative flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white shadow-xl transition-transform duration-200 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 active:scale-95 disabled:cursor-wait ${
                     phase === 'idle' ? 'st-breathe' : ''
                 }`}
                 style={{ background }}
@@ -321,28 +326,79 @@ function scoreStyle(score) {
 /* ------------------------------------------------------------------ */
 /* Balões da conversa                                                  */
 /* ------------------------------------------------------------------ */
-function UserTurn({ turn, practice, showTranslations, canPractice, onSpeak, onPractice, onRetry }) {
+function PracticeFeedback({ practice }) {
+    const feedback = scoreStyle(practice.score);
+    return (
+        <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-3.5" role="status">
+            <span className={['rounded-full border px-3 py-1 text-xs font-semibold', feedback.classes].join(' ')}>
+                {practice.score}% das palavras reconhecidas
+            </span>
+            <span className="text-xs text-sf-muted">Eu ouvi: <span lang="en" className="italic text-sf-cream">{practice.heard}</span></span>
+        </div>
+    );
+}
+
+function TranscriptReview({ turn, busy, onSend, onClose }) {
+    const [draft, setDraft] = useState(turn.heard);
+
+    return (
+        <form
+            aria-label="Revisar transcrição"
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (draft.trim()) onSend(draft, turn.id);
+            }}
+            className="grid gap-2"
+        >
+            <label className="grid gap-1 text-sm font-medium text-sf-cream">
+                {turn.needsReview ? 'Foi isso que você disse?' : 'Corrigir o que foi ouvido'}
+                <input
+                    value={draft}
+                    onChange={event => setDraft(event.target.value)}
+                    maxLength={2000}
+                    className="w-full min-w-0 rounded-lg border border-sf-edge bg-sf-night px-2.5 py-2 text-sf-cream focus-visible:ring-2 focus-visible:ring-sf-mint"
+                />
+            </label>
+            <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={busy || !draft.trim()} className="min-h-8 cursor-pointer rounded-full bg-sf-mint px-3 py-1 text-xs font-semibold text-sf-night hover:bg-sf-mint-soft disabled:opacity-40">
+                    Enviar texto revisado
+                </button>
+                <SmallPill label={turn.needsReview ? 'Descartar' : 'Cancelar'} onClick={onClose} />
+            </div>
+        </form>
+    );
+}
+
+function UserTurn({ turn, practice, showTranslations, canPractice, canEdit, busy, onSpeak, onPractice, onRetry, onSend, onDismiss }) {
+    const [editing, setEditing] = useState(false);
+    const reviewing = turn.needsReview || (canEdit && editing);
     const isPending = turn.status === 'pending';
     const isError = turn.status === 'error';
     const isDone = turn.status === 'done';
-    const feedback = practice ? scoreStyle(practice.score) : null;
 
     return (
         <div className="st-rise flex w-full shrink-0 flex-col items-end gap-2">
             {/* O que você disse */}
             <div
-                className={`max-w-[88%] rounded-2xl border border-white/15 px-4 py-3 shadow-lg shadow-cyan-950/40 sm:max-w-[80%] ${isError ? 'opacity-80' : ''}`}
+                className={`max-w-[88%] rounded-2xl border border-white/15 px-4 py-3 shadow-lg shadow-sf-night/40 sm:max-w-[80%] ${isError ? 'opacity-80' : ''}`}
                 style={{ background: GRADIENT_BUBBLE }}
             >
                 {isPending ? (
-                    <TypingDots tone="text-cyan-100" />
+                    <TypingDots tone="text-sf-cream" />
+                ) : reviewing ? (
+                    <TranscriptReview
+                        turn={turn}
+                        busy={busy}
+                        onSend={onSend}
+                        onClose={turn.needsReview ? () => onDismiss(turn.id) : () => setEditing(false)}
+                    />
                 ) : (
                     <p className="text-[15px] font-medium leading-relaxed text-white">
                         {turn.heard || 'Não entendi o áudio.'}
                     </p>
                 )}
 
-                {isError && (
+                {isError && !turn.needsReview && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-white/20 pt-2.5 text-xs text-rose-100">
                         <span>Não foi enviada.</span>
                         {turn.heard && (
@@ -357,17 +413,28 @@ function UserTurn({ turn, practice, showTranslations, canPractice, onSpeak, onPr
                     </div>
                 )}
 
-                {isDone && turn.userLanguage === 'en' && turn.portuguese && showTranslations && (
+                {!reviewing && isDone && turn.userLanguage === 'en' && turn.portuguese && showTranslations && (
                     <p className="mt-2.5 border-t border-white/20 pt-2.5 text-sm italic leading-relaxed text-cyan-50/85">
                         {turn.portuguese}
                     </p>
                 )}
             </div>
 
-            {/* Você falou em português: "Diga assim" */}
+            {canEdit && !reviewing && (
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setEditing(true)}
+                    className="cursor-pointer px-2 py-1 text-xs text-sf-muted underline underline-offset-4 hover:text-sf-cream disabled:opacity-40"
+                >
+                    Corrigir transcrição
+                </button>
+            )}
+
+            {/* Você falou em português:"Diga assim" */}
             {isDone && turn.userLanguage === 'pt' && turn.english && (
-                <div className="w-full max-w-[96%] rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-4 sm:max-w-[88%]">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300/90">Diga assim</span>
+                <div className="w-full max-w-[96%] rounded-2xl border border-sf-mint/20 bg-sf-mint/[0.06] p-4 sm:max-w-[88%]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-sf-mint/90">Diga assim</span>
                     <p className="mt-1.5 text-xl font-semibold leading-snug tracking-tight text-white">
                         <EnglishLine text={turn.english} practice={practice} />
                     </p>
@@ -382,42 +449,105 @@ function UserTurn({ turn, practice, showTranslations, canPractice, onSpeak, onPr
                             <IconMic className="h-4 w-4" />
                         </SmallPill>
                     </div>
-                    {practice && feedback && (
-                        <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-3.5">
-                            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${feedback.classes}`}>
-                                {practice.score}% das palavras reconhecidas
-                            </span>
-                            <span className="text-xs text-slate-400">
-                                Eu ouvi: <span className="italic text-slate-300">{practice.heard}</span>
-                            </span>
-                        </div>
-                    )}
+                    {practice && <PracticeFeedback practice={practice} />}
                 </div>
             )}
 
-            {/* Você falou em inglês com um deslize: "Mais natural" */}
+            {/* Você falou em inglês com um deslize:"Mais natural" */}
             {isDone && turn.userLanguage === 'en' && turn.correction && (
-                <div className="flex w-full max-w-[96%] items-start justify-between gap-3 rounded-2xl border border-teal-300/20 bg-teal-300/[0.06] p-4 sm:max-w-[88%]">
-                    <div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Mais natural</span>
-                        <p className="mt-1 text-base font-semibold leading-snug text-white">{turn.correction}</p>
+                <div className="w-full max-w-[96%] rounded-2xl border border-sf-mint/20 bg-sf-mint/[0.06] p-4 sm:max-w-[88%]">
+                    <span className="text-xs font-semibold text-sf-mint">Uma forma mais natural</span>
+                    <p lang="en" className="mt-1 text-base font-semibold text-sf-cream">
+                        <EnglishLine text={turn.correction} practice={practice} />
+                    </p>
+                    {turn.correctionTip && <p className="mt-1.5 text-sm text-sf-muted">{turn.correctionTip}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <SmallPill label="Ouvir correção" disabled={busy} onClick={() => onSpeak(turn.correction, 0.9)}><IconSpeaker /></SmallPill>
+                        <SmallPill label="Devagar" disabled={busy} onClick={() => onSpeak(turn.correction, 0.55)}><IconSlow /></SmallPill>
+                        <SmallPill label="Repetir correção" disabled={!canPractice} onClick={() => onPractice(turn.id)}><IconMic /></SmallPill>
                     </div>
-                    <IconCircleButton label="Ouvir versão mais natural" onClick={() => onSpeak(turn.correction, 0.9)}>
-                        <IconSpeaker className="h-4 w-4" />
-                    </IconCircleButton>
+                    {practice && <PracticeFeedback practice={practice} />}
                 </div>
             )}
         </div>
     );
 }
 
-function AiTurn({ turn, showTranslations, onSpeak }) {
+function DailyOpeningTurn({ turn, showTranslations, busy, canPractice, practice, onSpeak, onPractice }) {
+    const [index, setIndex] = useState(0);
+    const options = turn.suggestions?.length ? turn.suggestions : CONVERSATION_HINTS;
+    const selected = options[index];
+    const canListen = typeof window.speechSynthesis?.speak === 'function';
+
+    return (
+        <section className="shrink-0 rounded-3xl border border-sf-edge bg-sf-surface p-4 sm:px-6 sm:py-5">
+            <div className="grid grid-cols-[minmax(0,1fr)_clamp(4.75rem,25vw,7.75rem)] items-center gap-3">
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <h2 className="text-xs font-semibold tracking-wide text-sf-mint">Pergunta de hoje</h2>
+                        <button
+                            type="button"
+                            onClick={() => onSpeak(turn.text, 0.8)}
+                            disabled={busy || !canListen}
+                            aria-label="Ouvir pergunta de hoje"
+                            title="Ouvir pergunta de hoje"
+                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-sf-mint hover:bg-sf-mint/10 focus-visible:ring-2 focus-visible:ring-sf-mint disabled:opacity-40"
+                        >
+                            <IconSpeaker />
+                        </button>
+                    </div>
+                    <p lang="en" className="text-xl leading-tight font-semibold tracking-tight text-sf-cream sm:text-2xl">{turn.text}</p>
+                    {showTranslations && <p className="mt-1 text-sm text-sf-muted">{turn.translation}</p>}
+                </div>
+                <div className="rounded-full bg-sf-mint/10 p-1">
+                    <img src={mascot} alt="" width="400" height="400" className="aspect-square w-full object-contain" />
+                </div>
+            </div>
+
+            <fieldset className="mt-3 border-t border-sf-edge pt-3">
+                <legend className="sr-only">Ideias de resposta</legend>
+                <p className="mb-2 text-xs font-semibold text-sf-muted">Escolha o que combina com você</p>
+                <div className="flex flex-wrap gap-2">
+                    {options.map((option, optionIndex) => (
+                        <button
+                            key={option.en}
+                            type="button"
+                            aria-pressed={index === optionIndex}
+                            onClick={() => setIndex(optionIndex)}
+                            className="min-h-9 cursor-pointer rounded-full border border-sf-edge px-3 py-1.5 text-left text-xs font-medium text-sf-cream hover:border-sf-mint/60 focus-visible:ring-2 focus-visible:ring-sf-mint aria-pressed:border-sf-mint/60 aria-pressed:bg-sf-mint/10 aria-pressed:text-sf-mint-soft"
+                        >
+                            {showTranslations && option.pt ? option.pt : option.en}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p lang="en" aria-live="polite" className="text-base font-semibold text-sf-cream">
+                        <EnglishLine text={selected.en} practice={practice?.expected === selected.en ? practice : null} />
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <SmallPill label="Ouvir essa resposta" disabled={busy || !canListen} onClick={() => onSpeak(selected.en, 0.8)}><IconSpeaker /></SmallPill>
+                        <SmallPill label="Praticar essa frase" disabled={!canPractice} onClick={() => onPractice(turn.id, selected.en)}><IconMic /></SmallPill>
+                    </div>
+                </div>
+                <p className="mt-2 text-xs text-sf-muted">Você também pode responder em português.</p>
+                {practice?.expected === selected.en && <PracticeFeedback practice={practice} />}
+            </fieldset>
+        </section>
+    );
+}
+
+function AiTurn({ turn, isDailyOpening, showTranslations, busy, canPractice, practice, onSpeak, onPractice }) {
+    if (isDailyOpening) {
+        return <DailyOpeningTurn turn={turn} showTranslations={showTranslations} busy={busy} canPractice={canPractice} practice={practice} onSpeak={onSpeak} onPractice={onPractice} />;
+    }
+
     return (
         <div className="st-rise flex w-full shrink-0 flex-col items-start gap-1.5">
             <div className="max-w-[88%] rounded-2xl border border-white/10 bg-white/5 px-4 py-3 sm:max-w-[80%]">
-                <p className="text-[15px] font-medium leading-relaxed text-white">{turn.text}</p>
+                <p lang="en" className="text-[15px] font-medium leading-relaxed text-sf-cream">{turn.text}</p>
                 {showTranslations && turn.translation && (
-                    <p className="mt-2.5 border-t border-white/10 pt-2.5 text-sm italic leading-relaxed text-slate-400">
+                    <p className="mt-2.5 border-t border-white/10 pt-2.5 text-sm italic leading-relaxed text-sf-muted">
                         {turn.translation}
                     </p>
                 )}
@@ -427,11 +557,39 @@ function AiTurn({ turn, showTranslations, onSpeak }) {
                 onClick={() => onSpeak(turn.text, 0.9)}
                 aria-label="Ouvir resposta"
                 title="Ouvir resposta"
-                className="ml-1 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-400 transition-colors duration-200 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                className="ml-1 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-sf-muted transition-colors duration-200 hover:bg-white/15 hover:text-sf-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
             >
                 <IconSpeaker className="h-3.5 w-3.5" />
             </button>
         </div>
+    );
+}
+
+function ReplyHint({ suggestions, showTranslation, busy, onSpeak, onUse }) {
+    const [index, setIndex] = useState(0);
+    const suggestion = suggestions[index];
+    const canListen = typeof window.speechSynthesis?.speak === 'function';
+
+    return (
+        <section id="talk-reply-hint" aria-label="Sugestão de resposta" className="st-rise shrink-0 rounded-2xl border border-sf-mint/25 bg-sf-surface p-4">
+            <div aria-live="polite">
+                <h2 className="text-xs font-semibold text-sf-mint-soft">Você pode dizer</h2>
+                <p lang="en" className="mt-1 break-words text-lg font-semibold text-white">{suggestion.en}</p>
+                {showTranslation && suggestion.pt && <p className="mt-1 break-words text-sm text-slate-300">{suggestion.pt}</p>}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+                <SmallPill label="Ouvir" disabled={busy || !canListen} onClick={() => onSpeak(suggestion.en, 0.9)}>
+                    <IconSpeaker className="h-4 w-4" />
+                </SmallPill>
+                <SmallPill label="Devagar" disabled={busy || !canListen} onClick={() => onSpeak(suggestion.en, 0.55)}>
+                    <IconSlow className="h-4 w-4" />
+                </SmallPill>
+                {suggestions.length > 1 && (
+                    <SmallPill label="Outra opção" onClick={() => setIndex((index + 1) % suggestions.length)} />
+                )}
+                {onUse && <SmallPill label="Usar no texto" disabled={busy} onClick={() => onUse(suggestion.en)} />}
+            </div>
+        </section>
     );
 }
 
@@ -449,7 +607,7 @@ function OptionChips({ options, value, onSelect }) {
                         type="button"
                         onClick={() => onSelect(option.value)}
                         aria-pressed={isActive}
-                        className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                        className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 ${
                             isActive
                                 ? 'border-white/20 text-white shadow-md'
                                 : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -471,7 +629,7 @@ function Toggle({ checked, onChange, label, hint }) {
             role="switch"
             aria-checked={checked}
             onClick={() => onChange(!checked)}
-            className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition-colors duration-200 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+            className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition-colors duration-200 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
         >
             <span>
                 <span className="block text-sm font-medium text-slate-100">{label}</span>
@@ -504,7 +662,6 @@ function SettingsSheet({ settings, onChange, onClose, onClear }) {
             />
             <div
                 className="st-rise relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-slate-900/95 p-5 shadow-2xl sm:rounded-3xl sm:p-6 st-scroll"
-                style={{ fontFamily: FONT_STACK }}
             >
                 <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-base font-semibold tracking-tight text-white">Ajustes</h2>
@@ -584,6 +741,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
         sendText,
         practiceTurn,
         retryTurn,
+        dismissTranscript,
         clearConversation,
         replayLast,
         stopSpeaking,
@@ -591,17 +749,12 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
     } = useTalk(settings);
 
     const [inputText, setInputText] = useState('');
+    const [hintTurnId, setHintTurnId] = useState(null);
     const [showSettings, setShowSettings] = useState(false);
     const [showTextInput, setShowTextInput] = useState(
         () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 640px)').matches
     );
     const endRef = useRef(null);
-
-    useEffect(() => {
-        if (endRef.current && typeof endRef.current.scrollIntoView === 'function') {
-            endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-    }, [turns, phase]);
 
     const persona = findOption(PERSONA_OPTIONS, settings.persona);
     const topicOption = findOption(TOPIC_OPTIONS, settings.topic);
@@ -609,10 +762,20 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
     const showTranslations = settings.showTranslations !== false;
 
     const isBusy = phase === 'processing' || phase === 'listening' || phase === 'practicing';
-    const lastTurn = turns[turns.length - 1];
-    const suggestions = lastTurn && lastTurn.role === 'ai' && phase !== 'processing' && phase !== 'listening' && phase !== 'practicing'
-        ? lastTurn.suggestions || []
+    const latestOpening = turns.findLast(turn => Number.isInteger(turn.dailyDay));
+    const lastAiTurn = turns.findLast(turn => turn.role === 'ai');
+    const lastUserTurn = turns.findLast(turn => turn.role === 'user');
+    const hintOpen = hintTurnId === lastAiTurn?.id;
+    const openingOnly = !hintOpen && turns.length === 1 && turns[0] === latestOpening;
+    const suggestions = Array.isArray(lastAiTurn?.suggestions)
+        ? lastAiTurn.suggestions.filter(item => typeof item?.en === 'string' && item.en.trim())
         : [];
+
+    useEffect(() => {
+        if (endRef.current && typeof endRef.current.scrollIntoView === 'function') {
+            endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+    }, [turns, phase, hintOpen]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -623,84 +786,63 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
 
     const speakTurnText = (text, rate) => speak(text, { lang: 'en-US', rate });
 
-    const statusText = voiceAvailable ? STATUS_TEXT[phase] : 'Este navegador não grava áudio. Use o texto.';
+    const speakHint = (text, rate) => {
+        stopSpeaking();
+        speakTurnText(text, rate);
+    };
+
+    const useHint = (text) => {
+        setInputText(text);
+        setShowTextInput(true);
+        setHintTurnId(null);
+    };
+
+    const voiceInputLanguage = settings.voiceInputLanguage === 'pt' ? 'pt' : 'en';
+    const statusText = voiceAvailable
+        ? STATUS_TEXT[phase] || (voiceInputLanguage === 'pt' ? 'Toque e fale em português' : 'Toque e fale em inglês')
+        : 'Este navegador não grava áudio. Use o texto.';
 
     return (
         <>
             <style>{TALK_STYLES}</style>
 
-            {/* Fundo premium: gradiente escuro, malha de pontos e brilhos suaves */}
             <div
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-                style={{ background: 'linear-gradient(135deg, #040B18 0%, #0A1B33 50%, #0E2644 100%)' }}
-            >
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px)',
-                        backgroundSize: '26px 26px',
-                        WebkitMaskImage: 'radial-gradient(ellipse at center, black 35%, transparent 78%)',
-                        maskImage: 'radial-gradient(ellipse at center, black 35%, transparent 78%)'
-                    }}
-                />
-                <div
-                    className="absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full"
-                    style={{ background: 'radial-gradient(circle, rgba(45, 197, 244, 0.18), transparent 65%)' }}
-                />
-                <div
-                    className="absolute -bottom-40 -right-32 h-[32rem] w-[32rem] rounded-full"
-                    style={{ background: 'radial-gradient(circle, rgba(44, 140, 220, 0.18), transparent 65%)' }}
-                />
-            </div>
-
-            {/* No celular ocupa a tela toda; no computador vira um card de vidro */}
-            <div
-                className="fixed left-0 top-0 z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-white/[0.03] text-slate-100 backdrop-blur-md sm:static sm:mx-auto sm:h-[94vh] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-white/10 sm:bg-white/[0.04] sm:shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)]"
-                style={{ fontFamily: FONT_STACK }}
+                className="fixed left-0 top-0 z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-sf-panel text-sf-cream sm:static sm:mx-auto sm:h-[min(46rem,94vh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-white/10 sm:shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)]"
             >
                 {/* Cabeçalho */}
-                <header className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-sm font-semibold text-white shadow-md"
-                            style={{ background: GRADIENT_ACCENT }}
-                        >
-                            {persona.label.replace('Ms. ', '').replace('Mr. ', '').charAt(0)}
-                        </div>
-                        <div className="min-w-0 leading-tight">
-                            <h1 className="truncate text-[15px] font-semibold tracking-tight text-white">{persona.label}</h1>
-                            <p className="mt-0.5 truncate text-xs text-slate-400">
-                                {topicOption.label} · {levelOption.label}
-                            </p>
-                        </div>
-                    </div>
+                <header className="flex items-center justify-between border-b border-sf-edge bg-sf-panel px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
+                    <Brand as="h1" subtitle={[persona.label, topicOption.label, levelOption.label].join(' · ')} />
                     <button
                         type="button"
                         onClick={() => setShowSettings(true)}
                         aria-label="Ajustes"
                         title="Ajustes"
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
                     >
                         <IconSliders className="h-[18px] w-[18px]" />
                     </button>
                 </header>
 
                 <nav aria-label="Modos de prática" className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5 sm:px-6">
-                    <button type="button" onClick={onOpenPractice} className="cursor-pointer rounded-lg bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Treino guiado</button>
+                    <button type="button" onClick={onOpenPractice} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Treino guiado</button>
                     <button type="button" onClick={onOpenChat} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Chat</button>
                     <button type="button" onClick={onOpenQuick} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Frase rápida</button>
                 </nav>
 
                 {/* Conversa */}
-                <div className="st-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6">
+                <div className={'st-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6' + (openingOnly ? ' justify-center-safe' : '')}>
                     {turns.map((turn) => (
                         turn.role === 'ai' ? (
                             <AiTurn
                                 key={turn.id}
                                 turn={turn}
+                                isDailyOpening={turn === latestOpening}
                                 showTranslations={showTranslations}
-                                onSpeak={speakTurnText}
+                                busy={isBusy}
+                                practice={practice?.turnId === turn.id ? practice : null}
+                                canPractice={voiceAvailable && !isBusy}
+                                onPractice={practiceTurn}
+                                onSpeak={turn === latestOpening ? speakHint : speakTurnText}
                             />
                         ) : (
                             <UserTurn
@@ -709,29 +851,26 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                 practice={practice && practice.turnId === turn.id ? practice : null}
                                 showTranslations={showTranslations}
                                 canPractice={voiceAvailable && !isBusy}
-                                onSpeak={speakTurnText}
+                                canEdit={turn === lastUserTurn && turn.status === 'done' && turn.source !== 'text' && Boolean(turn.heard)}
+                                onSpeak={speakHint}
                                 onPractice={practiceTurn}
                                 onRetry={retryTurn}
+                                busy={isBusy}
+                                onSend={sendText}
+                                onDismiss={dismissTranscript}
                             />
                         )
                     ))}
 
-                    {suggestions.length > 0 && (
-                        <div className="st-scroll -mx-1 flex shrink-0 gap-2.5 overflow-x-auto px-1 pb-2 pt-1">
-                            {suggestions.map((sug, idx) => (
-                                <button
-                                    key={`${lastTurn.id}-${idx}`}
-                                    type="button"
-                                    onClick={() => sendText(sug.en || sug.pt)}
-                                    className="group relative min-w-[200px] max-w-[280px] shrink-0 cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-400/40 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                                >
-                                    <span className="block text-[13px] font-semibold leading-snug text-slate-100">{sug.en}</span>
-                                    {showTranslations && sug.pt && (
-                                        <span className="mt-1 block text-[11px] italic leading-snug text-slate-400">{sug.pt}</span>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
+                    {hintOpen && (
+                        <ReplyHint
+                            key={lastAiTurn.id}
+                            suggestions={suggestions.length ? suggestions : CONVERSATION_HINTS}
+                            showTranslation={showTranslations}
+                            busy={isBusy}
+                            onSpeak={speakHint}
+                            onUse={!inputText.trim() ? useHint : undefined}
+                        />
                     )}
                     <div ref={endRef} />
                 </div>
@@ -752,10 +891,41 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                         </div>
                     )}
 
+                    <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
+                        {voiceAvailable && (
+                            <fieldset className="flex gap-0.5 rounded-full border border-sf-edge p-0.5">
+                                <legend className="sr-only">Idioma do microfone</legend>
+                                {Object.entries({ en: 'Inglês', pt: 'Português' }).map(([language, label]) => (
+                                    <button
+                                        key={language}
+                                        type="button"
+                                        aria-pressed={voiceInputLanguage === language}
+                                        disabled={isBusy}
+                                        onClick={() => onChangeSettings({ voiceInputLanguage: language })}
+                                        className="min-h-8 cursor-pointer rounded-full px-2.5 text-xs text-sf-muted hover:text-sf-cream aria-pressed:bg-sf-mint/15 aria-pressed:font-semibold aria-pressed:text-sf-mint"
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </fieldset>
+                        )}
+
+                        <button
+                            type="button"
+                            aria-expanded={hintOpen}
+                            aria-controls={hintOpen ? 'talk-reply-hint' : undefined}
+                            disabled={!lastAiTurn}
+                            onClick={() => setHintTurnId(hintOpen ? null : lastAiTurn.id)}
+                            className="min-h-9 cursor-pointer rounded-full border border-sf-mint/30 px-4 text-sm font-medium text-sf-cream transition-colors hover:bg-sf-mint/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:opacity-40"
+                        >
+                            O que posso dizer?
+                        </button>
+                    </div>
+
                     {showTextInput && (
                         <form
                             onSubmit={handleSubmit}
-                            className="mb-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-5 pr-1.5 transition-all duration-200 focus-within:border-sky-400/60 focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-sky-500/40"
+                            className="mb-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-5 pr-1.5 transition-all duration-200 focus-within:border-sf-mint/60 focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-sf-mint/40"
                         >
                             <input
                                 type="text"
@@ -769,7 +939,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                 type="submit"
                                 disabled={!inputText.trim() || isBusy}
                                 aria-label="Enviar texto"
-                                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
+                                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
                                 style={{ background: GRADIENT_ACCENT }}
                             >
                                 <IconSend className="h-4 w-4" />
@@ -818,6 +988,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                     onClose={() => setShowSettings(false)}
                     onClear={() => {
                         clearConversation();
+                        setHintTurnId(null);
                         setShowSettings(false);
                     }}
                 />

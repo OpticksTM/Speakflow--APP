@@ -65,12 +65,13 @@ export async function sendChatMessage({ message, history = [], persona, topic, l
     });
 }
 
-// Voz -> conversa. O servidor transcreve (detecta português/inglês sozinho) e responde.
+// Voz -> conversa. O servidor usa o idioma selecionado para transcrever e responder.
 // Devolve o mesmo formato do chat, mais "heard" (o que foi ouvido).
-export async function sendVoiceMessage({ audio, mimeType, history = [], persona, topic, level, provider, config = {} }) {
+export async function sendVoiceMessage({ audio, mimeType, language, history = [], persona, topic, level, provider, config = {} }) {
     return postJson('/voice', {
         audio,
         mimeType,
+        language,
         history,
         provider: provider || config.provider,
         persona: persona || config.persona || 'alex',

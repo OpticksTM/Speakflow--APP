@@ -79,6 +79,25 @@ function normalizeSuggestions(list) {
         .filter(item => item && item.en);
 }
 
+function explainCorrection(userMessage, correction, suggestion) {
+    if (!correction) return '';
+
+    const tip = str(suggestion);
+    if (detectLanguage(tip) === 'pt' || /^(com|diga|troque)\b/i.test(tip) || /\b(verbo|sujeito|em vez de)\b/i.test(tip)) return tip;
+
+    const words = /[a-z]+(?:['’][a-z]+)?/gi;
+    const original = String(userMessage).match(words) || [];
+    const corrected = correction.match(words) || [];
+    if (original.length !== corrected.length) return '';
+
+    const changed = original.map((word, index) => index)
+        .filter(index => original[index].toLowerCase() !== corrected[index].toLowerCase());
+    if (changed.length !== 1) return '';
+
+    const [index] = changed;
+    return 'Use “' + corrected[index] + '” em vez de “' + original[index] + '”.';
+}
+
 function normalizeAiResponse(parsed, userMessage) {
     let data = parsed;
 
@@ -103,13 +122,16 @@ function normalizeAiResponse(parsed, userMessage) {
 
     // Correção só faz sentido para quem falou inglês, e só se for diferente do que foi dito
     const sameText = (a, b) => String(a).toLowerCase().replace(/[^a-z0-9]/g, '') === String(b).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const userTranslation = str(data.userTranslation);
     let correction = str(data.correction);
     if (userLanguage !== 'en' || sameText(correction, userMessage)) correction = '';
 
+    const tip = explainCorrection(userMessage, correction, data.correctionTip);
     return {
         userLanguage,
-        userTranslation: str(data.userTranslation),
+        userTranslation: sameText(userTranslation, userMessage) ? '' : userTranslation,
         correction,
+        ...(correction && tip ? { correctionTip: tip } : {}),
         reply,
         translation: str(data.translation),
         suggestions: normalizeSuggestions(data.suggestions)

@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
     level: 'iniciante',
     autoSpeak: true,
     handsFree: false,
+    voiceInputLanguage: 'en',
     showTranslations: true
 };
 
@@ -58,7 +59,7 @@ export default function App() {
     };
 
     return (
-        <main className="w-full min-h-screen bg-[#040B18] flex items-center justify-center p-2 sm:p-4">
+        <main className="speakflow-backdrop flex min-h-dvh w-full items-center justify-center p-2 text-sf-cream sm:p-4">
             <Suspense fallback={<p role="status" className="text-slate-200">Carregando…</p>}>
                 {mode === 'talk' && (
                     <Talk

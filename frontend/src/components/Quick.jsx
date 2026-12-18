@@ -1,7 +1,8 @@
 // frontend/src/components/Quick.jsx
-// Modo "Frase rápida": fale em português, receba a frase em inglês e treine repetindo.
+// Modo"Frase rápida": fale em português, receba a frase em inglês e treine repetindo.
 import React, { useState } from 'react';
 import useQuickPhrase from '../services/useQuickPhrase';
+import { BrandMark } from './Brand';
 
 /* ------------------------------------------------------------------ */
 /* Animações em CSS puro (não exige configuração extra do Tailwind)    */
@@ -31,11 +32,9 @@ const QUICK_STYLES = `
 }
 `;
 
-const FONT_STACK = "Inter, Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-
-const GRADIENT_PRIMARY = 'linear-gradient(135deg, #1FA9E0, #3CCFC0)'; // ciano -> verde-água (a onda e o ponto do logo)
+const GRADIENT_PRIMARY = 'linear-gradient(135deg, #24635c, #2c8579)';
 const GRADIENT_ROSE = 'linear-gradient(135deg, #e11d48, #f43f5e)';
-const GRADIENT_ACCENT = 'linear-gradient(135deg, #1D6FD0, #2DC5F4)'; // azul -> ciano (botões e seleções)
+const GRADIENT_ACCENT = 'linear-gradient(135deg, #24635c, #2c8579)';
 
 const EXAMPLES = [
     'Pode baixar o volume, por favor?',
@@ -141,7 +140,7 @@ const LEVEL_LABELS = {
 };
 
 const LEVEL_BADGE_CLASSES = {
-    'iniciante': 'text-cyan-300 bg-cyan-400/10 border-cyan-400/20',
+    'iniciante': 'text-sf-mint bg-sf-mint/10 border-sf-mint/20',
     'intermediário': 'text-amber-300 bg-amber-400/10 border-amber-400/20',
     'intermediario': 'text-amber-300 bg-amber-400/10 border-amber-400/20',
     'avançado': 'text-rose-300 bg-rose-400/10 border-rose-400/20',
@@ -163,7 +162,7 @@ function PillButton({ onClick, disabled, active, label, children }) {
             type="button"
             onClick={onClick}
             disabled={disabled}
-            className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-40 ${
                 active
                     ? 'sq-glow border-white/15 text-white'
                     : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 hover:text-white'
@@ -183,7 +182,7 @@ function IconCircleButton({ onClick, label, children }) {
             onClick={onClick}
             title={label}
             aria-label={label}
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition-colors duration-200 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
         >
             {children}
         </button>
@@ -236,51 +235,24 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
         <>
             <style>{QUICK_STYLES}</style>
 
-            {/* Fundo premium: gradiente escuro, malha de pontos e brilhos suaves */}
             <div
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-                style={{ background: 'linear-gradient(135deg, #040B18 0%, #0A1B33 50%, #0E2644 100%)' }}
-            >
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px)',
-                        backgroundSize: '26px 26px',
-                        WebkitMaskImage: 'radial-gradient(ellipse at center, black 35%, transparent 78%)',
-                        maskImage: 'radial-gradient(ellipse at center, black 35%, transparent 78%)'
-                    }}
-                />
-                <div
-                    className="absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full"
-                    style={{ background: 'radial-gradient(circle, rgba(45, 197, 244, 0.18), transparent 65%)' }}
-                />
-                <div
-                    className="absolute -bottom-40 -right-32 h-[32rem] w-[32rem] rounded-full"
-                    style={{ background: 'radial-gradient(circle, rgba(44, 140, 220, 0.18), transparent 65%)' }}
-                />
-            </div>
-
-            {/* Card central de vidro */}
-            <div
-                className="relative z-10 mx-auto flex h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] text-slate-100 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] backdrop-blur-md"
-                style={{ fontFamily: FONT_STACK }}
+                className="relative z-10 mx-auto flex h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-sf-panel text-sf-cream shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)]"
             >
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px"
-                    style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)' }}
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-sf-edge/30"
                 />
 
                 {/* Cabeçalho */}
-                <header className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-5 py-4 sm:px-7">
-                    <div className="flex items-center gap-3.5">
-                        <div className="leading-tight">
+                <header className="flex items-center justify-between border-b border-sf-edge bg-sf-panel px-5 py-4 sm:px-7">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                        <BrandMark />
+                        <div className="min-w-0 leading-tight">
                             <h2 className="text-[15px] font-semibold tracking-tight text-white">Frase rápida</h2>
                             <p className="mt-0.5 text-xs text-slate-400">Fale em português, treine em inglês</p>
                         </div>
                         <div className="ml-1 hidden items-center gap-2 sm:flex">
-                            <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                            <span className="rounded-full border border-sf-mint/20 bg-sf-mint/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sf-mint">
                                 {topicLabel}
                             </span>
                             <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${levelBadgeClasses}`}>
@@ -293,7 +265,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                             <button
                                 type="button"
                                 onClick={onSwitchMode}
-                                className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                                className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
                             >
                                 Conversa
                             </button>
@@ -302,7 +274,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                             <button
                                 type="button"
                                 onClick={onExit}
-                                className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                                className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-slate-300 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
                             >
                                 Sair
                             </button>
@@ -331,7 +303,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                         key={example}
                                         type="button"
                                         onClick={() => submitText(example)}
-                                        className="cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left text-sm text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-400/40 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                                        className="cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left text-sm text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-sf-mint/40 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
                                     >
                                         {example}
                                     </button>
@@ -361,7 +333,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Você disse</span>
                                 <p className="mt-1 text-sm italic leading-relaxed text-slate-400">{activeEntry.original}</p>
 
-                                <span className="mt-5 block text-[11px] font-semibold uppercase tracking-wider text-cyan-300/80">Diga em inglês</span>
+                                <span className="mt-5 block text-[11px] font-semibold uppercase tracking-wider text-sf-mint/80">Diga em inglês</span>
                                 <p className="mt-1.5 text-2xl font-semibold leading-snug tracking-tight text-white sm:text-3xl">
                                     {practice
                                         ? practice.words.map((item, index) => (
@@ -405,7 +377,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
 
                                 {activeEntry.tip && (
                                     <p className="mt-4 flex items-start gap-2 border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-400">
-                                        <IconSpark className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+                                        <IconSpark className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sf-mint" />
                                         {activeEntry.tip}
                                     </p>
                                 )}
@@ -417,10 +389,10 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                     {activeEntry.alternatives.map((alt) => (
                                         <div
                                             key={alt.label}
-                                            className="group flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-200 hover:border-sky-400/40 hover:bg-white/[0.07]"
+                                            className="group flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-200 hover:border-sf-mint/40 hover:bg-white/[0.07]"
                                         >
                                             <div>
-                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">{alt.label}</span>
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-sf-mint">{alt.label}</span>
                                                 <p className="mt-1 text-sm font-medium leading-snug text-slate-100">{alt.en}</p>
                                             </div>
                                             <IconCircleButton
@@ -456,9 +428,9 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                         key={item.id}
                                         type="button"
                                         onClick={() => selectEntry(item.id)}
-                                        className={`cursor-pointer rounded-xl border px-4 py-2.5 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                                        className={`cursor-pointer rounded-xl border px-4 py-2.5 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 ${
                                             isActive
-                                                ? 'border-sky-400/40 bg-white/[0.07]'
+                                                ? 'border-sf-mint/40 bg-white/[0.07]'
                                                 : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
                                         }`}
                                     >
@@ -488,8 +460,8 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
 
                 {/* Status do microfone */}
                 {speechStatus && (
-                    <div className="flex items-center justify-center gap-2 border-t border-cyan-400/10 bg-cyan-400/[0.06] py-2 text-xs text-cyan-300">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
+                    <div className="flex items-center justify-center gap-2 border-t border-sf-mint/10 bg-sf-mint/[0.06] py-2 text-xs text-sf-mint">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sf-mint" />
                         {speechStatus}
                     </div>
                 )}
@@ -506,8 +478,8 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 onClick={isListening ? stopListening : () => startListening('pt')}
                                 disabled={isLoading}
                                 aria-label={isListening ? 'Parar gravação' : 'Gravar em português'}
-                                className={`relative inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full border border-white/15 px-6 text-xs font-semibold uppercase tracking-wide text-white transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                    isListening ? 'sq-glow' : 'shadow-lg shadow-cyan-950/40'
+                                className={`relative inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full border border-white/15 px-6 text-xs font-semibold uppercase tracking-wide text-white transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    isListening ? 'sq-glow' : 'shadow-lg shadow-sf-night/40'
                                 }`}
                                 style={{ background: isListening ? GRADIENT_ROSE : GRADIENT_PRIMARY }}
                             >
@@ -530,7 +502,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
 
                         <form
                             onSubmit={handleSubmit}
-                            className="flex flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-5 pr-1.5 transition-all duration-200 focus-within:border-sky-400/60 focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-sky-500/40"
+                            className="flex flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-5 pr-1.5 transition-all duration-200 focus-within:border-sf-mint/60 focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-sf-mint/40"
                         >
                             <input
                                 type="text"
@@ -544,7 +516,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 type="submit"
                                 disabled={!inputText.trim() || isLoading}
                                 aria-label="Traduzir"
-                                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
+                                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
                                 style={{ background: GRADIENT_ACCENT }}
                             >
                                 <IconSend className="h-4 w-4" />

@@ -35,6 +35,18 @@ function readContext(body) {
     };
 }
 
+function transcriptionPrompt(body) {
+    if (body.language === 'pt') return 'Conversa do dia a dia em português brasileiro.';
+    if (body.language !== 'en') return undefined;
+
+    const { history } = readContext(body);
+    const previous = Array.isArray(history)
+        ? history.slice(-12).findLast(turn => ['assistant', 'model', 'ai'].includes(turn?.role))
+        : undefined;
+    const context = readText(previous?.content || previous?.text).replace(/\s+/g, ' ').slice(0, 160);
+    return context ? 'Everyday English conversation. ' + context : 'Everyday English conversation.';
+}
+
 function configuredProviders() {
     return Object.keys(providers).filter(name => Boolean(process.env[providers[name].key]));
 }
@@ -70,7 +82,7 @@ async function saveConversation(userId, provider, prompt, result) {
     }
 }
 
-async function callAi(operation, text, body) {
+async function callAi(operation, text, body, { voiceTranscript = false } = {}) {
     const active = configuredProviders();
     const requested = readText(body.provider || body.config?.provider).toLowerCase();
     if (requested && !Object.hasOwn(providers, requested)) {
@@ -86,7 +98,7 @@ async function callAi(operation, text, body) {
         active.unshift(preference);
     }
 
-    const context = readContext(body);
+    const context = { ...readContext(body), voiceTranscript };
     let lastError;
     for (const provider of active) {
         try {
@@ -103,7 +115,11 @@ async function callAi(operation, text, body) {
 
 function sendTranscriptionError(res, error) {
     if (error instanceof TranscriptionError) {
-        return res.status(error.status).json({ error: error.message, code: error.code });
+        return res.status(error.status).json({
+            error: error.message,
+            code: error.code,
+            ...(error.heard ? { heard: error.heard } : {})
+        });
     }
     console.warn('Falha na transcrição:', error.name, error.status || error.code || '');
     return res.status(502).json({ error: 'Não foi possível transcrever o áudio. Tente novamente.' });
@@ -159,12 +175,15 @@ function createApp() {
         const body = req.body || {};
         let heard;
         try {
-            ({ text: heard } = await transcribeAudio({ audio: body.audio, mimeType: body.mimeType }));
+            ({ text: heard } = await transcribeAudio(
+                { audio: body.audio, mimeType: body.mimeType, language: body.language },
+                { prompt: transcriptionPrompt(body), review: true }
+            ));
         } catch (error) {
             return sendTranscriptionError(res, error);
         }
         try {
-            return res.json({ heard, ...await callAi('chat', heard, body) });
+            return res.json({ heard, ...await callAi('chat', heard, body, { voiceTranscript: true }) });
         } catch (error) {
             return sendAiError(res, error, heard);
         }

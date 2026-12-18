@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import logo from '../assets/speakflow.webp';
+import Brand from './Brand';
 
 const SCENARIOS = [
     {
@@ -32,7 +32,7 @@ const SCENARIOS = [
 ];
 
 const STORAGE_KEY = 'speakflow_practice_v1';
-const primaryButton = 'cursor-pointer rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-200';
+const primaryButton = 'cursor-pointer rounded-xl bg-sf-mint px-4 py-3 text-sm font-semibold text-sf-night transition-colors hover:bg-sf-mint-soft';
 const secondaryButton = 'cursor-pointer rounded-xl border border-slate-600 px-4 py-3 text-sm font-medium text-slate-100 transition-colors hover:bg-white/10';
 
 function readCompleted() {
@@ -108,15 +108,15 @@ export default function Practice({ onExit }) {
     const title = !scenario ? 'Treino guiado' : turn ? scenario.title : 'Treino concluído';
 
     return (
-        <section className="mt-2 w-full max-w-3xl self-start overflow-hidden sm:mt-0 sm:self-center rounded-2xl border border-sky-900/70 bg-[#0b1728] text-slate-100 shadow-2xl">
-            <header className="flex items-center justify-between gap-4 border-b border-sky-950 bg-[#0e2035] px-4 py-3 sm:px-7">
-                <img src={logo} width="768" height="177" alt="SpeakFlow" className="h-auto w-32 rounded-md sm:w-40" />
+        <section className="mt-2 w-full max-w-3xl self-start overflow-hidden sm:mt-0 sm:self-center rounded-2xl border border-sf-edge/70 bg-sf-panel text-slate-100 shadow-2xl">
+            <header className="flex items-center justify-between gap-4 border-b border-sf-night bg-sf-panel px-4 py-3 sm:px-7">
+                <Brand />
                 <button type="button" onClick={onExit} className={secondaryButton}>Voltar à conversa</button>
             </header>
 
             <div className="p-5 sm:p-8">
                 {scenario && (
-                    <button type="button" onClick={() => openScenario(null)} className="mb-5 cursor-pointer text-sm font-medium text-cyan-200 underline decoration-cyan-200/40 underline-offset-4 hover:text-white">
+                    <button type="button" onClick={() => openScenario(null)} className="mb-5 cursor-pointer text-sm font-medium text-sf-mint-soft underline decoration-sf-mint-soft/40 underline-offset-4 hover:text-white">
                         Todos os cenários
                     </button>
                 )}
@@ -130,9 +130,9 @@ export default function Practice({ onExit }) {
                                     <button
                                         type="button"
                                         onClick={() => openScenario(item)}
-                                        className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-sky-900 bg-[#10233a] p-4 text-left transition-colors hover:border-cyan-400 sm:min-h-40"
+                                        className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-sf-edge bg-sf-surface p-4 text-left transition-colors hover:border-sf-mint sm:min-h-40"
                                     >
-                                        <span className="text-xs font-semibold text-cyan-200">{item.category}</span>
+                                        <span className="text-xs font-semibold text-sf-mint-soft">{item.category}</span>
                                         <span className="text-lg font-semibold">{item.title}</span>
                                         <span className="text-sm text-slate-300">{item.goal}</span>
                                         {completed.includes(item.id) && <span className="text-xs font-medium text-emerald-300">Concluído</span>}
@@ -146,8 +146,8 @@ export default function Practice({ onExit }) {
                 {turn && (
                     <>
                         <p aria-live="polite" className="mt-2 text-sm text-slate-300">Etapa {step + 1} de {scenario.turns.length}</p>
-                        <progress className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-slate-700 [&::-moz-progress-bar]:bg-cyan-300 [&::-webkit-progress-bar]:bg-slate-700 [&::-webkit-progress-value]:bg-cyan-300" aria-label="Progresso do treino" value={step + 1} max={scenario.turns.length} />
-                        <div className="mt-6 rounded-2xl border border-sky-900 bg-[#10233a] p-4 sm:p-6">
+                        <progress className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-slate-700 [&::-moz-progress-bar]:bg-sf-mint [&::-webkit-progress-bar]:bg-slate-700 [&::-webkit-progress-value]:bg-sf-mint" aria-label="Progresso do treino" value={step + 1} max={scenario.turns.length} />
+                        <div className="mt-6 rounded-2xl border border-sf-edge bg-sf-surface p-4 sm:p-6">
                             <p lang="en" className="text-xl font-medium sm:text-2xl">{turn[0]}</p>
                             {showTranslation && <p className="mt-2 text-sm text-slate-300">{turn[1]}</p>}
                             <div className="mt-4 flex flex-wrap gap-2">
@@ -159,8 +159,8 @@ export default function Practice({ onExit }) {
                         </div>
                         <p className="mt-6 text-slate-100"><strong>Sua vez.</strong> {turn[2]}</p>
                         {showAnswer && (
-                            <div className="mt-3 rounded-xl border border-cyan-700/60 bg-cyan-950/50 p-4">
-                                <p lang="en" aria-live="polite" className="text-lg font-semibold text-cyan-100">{turn[3]}</p>
+                            <div className="mt-3 rounded-xl border border-sf-deep-mint/60 bg-sf-night/50 p-4">
+                                <p lang="en" aria-live="polite" className="text-lg font-semibold text-sf-cream">{turn[3]}</p>
                                 <button type="button" onClick={() => play(turn[3])} className="mt-2 cursor-pointer py-2 text-sm font-medium underline underline-offset-4">Ouvir a resposta</button>
                             </div>
                         )}

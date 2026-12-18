@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./LOGO%20SpeakFlow.jpg" alt="SpeakFlow" width="840">
+  <img src="./frontend/public/speakflow-mark.webp" alt="Símbolo do SpeakFlow" width="104">
 </p>
 
 # SpeakFlow
@@ -7,7 +7,7 @@
 Prática de inglês para falantes de português. Treine uma situação real, ouça como a frase soa e tente responder em voz alta.
 
 - **Treino guiado** — pratique no café, no aeroporto e em uma reunião. Cada cenário tem três interações. Ouça a pergunta, formule sua resposta de cabeça e veja um exemplo em inglês. O navegador guarda os cenários concluídos.
-- **Conversa por voz e chat** — pratique por texto ou pelo microfone. A IA responde em inglês e oferece traduções, sugestões e correções quando cabem.
+- **Conversa por voz e chat** — a conversa por voz começa cada dia com uma pergunta curta e respostas completas para escolher, ouvir e repetir. Você também pode praticar por texto. A IA responde em inglês e oferece traduções e correções quando cabem. Se precisar de uma ideia, escolha **O que posso dizer?** para ver e ouvir uma sugestão de resposta. Selecione o idioma do microfone antes de falar. Quando uma transcrição precisa de revisão, você pode editar o texto antes de enviá-lo.
 - **Frase rápida** — escreva ou dite o que quer dizer e veja uma formulação natural em inglês, com alternativas quando disponíveis.
 
 ## Rodar localmente
