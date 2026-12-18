@@ -313,9 +313,9 @@ function EnglishLine({ text, practice }) {
 }
 
 function scoreStyle(score) {
-    if (score >= 90) return { label: 'Excelente!', classes: 'text-teal-300 bg-teal-400/10 border-teal-400/30' };
-    if (score >= 70) return { label: 'Quase lá', classes: 'text-amber-300 bg-amber-400/10 border-amber-400/30' };
-    return { label: 'Tente de novo', classes: 'text-rose-300 bg-rose-400/10 border-rose-400/30' };
+    if (score >= 90) return { classes: 'text-teal-300 bg-teal-400/10 border-teal-400/30' };
+    if (score >= 70) return { classes: 'text-amber-300 bg-amber-400/10 border-amber-400/30' };
+    return { classes: 'text-rose-300 bg-rose-400/10 border-rose-400/30' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -385,7 +385,7 @@ function UserTurn({ turn, practice, showTranslations, canPractice, onSpeak, onPr
                     {practice && feedback && (
                         <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-3.5">
                             <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${feedback.classes}`}>
-                                {practice.score}% · {feedback.label}
+                                {practice.score}% das palavras reconhecidas
                             </span>
                             <span className="text-xs text-slate-400">
                                 Eu ouvi: <span className="italic text-slate-300">{practice.heard}</span>
@@ -489,7 +489,7 @@ function Toggle({ checked, onChange, label, hint }) {
     );
 }
 
-function SettingsSheet({ settings, onChange, onClose, onClear, onOpenChat, onOpenQuick }) {
+function SettingsSheet({ settings, onChange, onClose, onClear }) {
     const persona = findOption(PERSONA_OPTIONS, settings.persona).value;
     const topic = findOption(TOPIC_OPTIONS, settings.topic).value;
     const level = findOption(LEVEL_OPTIONS, settings.level).value;
@@ -561,22 +561,6 @@ function SettingsSheet({ settings, onChange, onClose, onClear, onOpenChat, onOpe
                         >
                             Limpar conversa
                         </button>
-                        <div className="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onClick={onOpenQuick}
-                                className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-slate-200 transition-colors hover:bg-white/10"
-                            >
-                                Frase rápida
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onOpenChat}
-                                className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-slate-200 transition-colors hover:bg-white/10"
-                            >
-                                Conversa por texto
-                            </button>
-                        </div>
                     </section>
                 </div>
             </div>
@@ -587,7 +571,7 @@ function SettingsSheet({ settings, onChange, onClose, onClear, onOpenChat, onOpe
 /* ------------------------------------------------------------------ */
 /* Componente principal                                                */
 /* ------------------------------------------------------------------ */
-export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQuick }) {
+export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQuick, onOpenPractice }) {
     const {
         turns,
         phase,
@@ -702,6 +686,12 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                     </button>
                 </header>
 
+                <nav aria-label="Modos de prática" className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5 sm:px-6">
+                    <button type="button" onClick={onOpenPractice} className="cursor-pointer rounded-lg bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Treino guiado</button>
+                    <button type="button" onClick={onOpenChat} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Chat</button>
+                    <button type="button" onClick={onOpenQuick} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Frase rápida</button>
+                </nav>
+
                 {/* Conversa */}
                 <div className="st-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6">
                     {turns.map((turn) => (
@@ -770,6 +760,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                             <input
                                 type="text"
                                 value={inputText}
+                                maxLength={2000}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Ou digite aqui, em português ou inglês..."
                                 className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
@@ -829,8 +820,6 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                         clearConversation();
                         setShowSettings(false);
                     }}
-                    onOpenChat={onOpenChat}
-                    onOpenQuick={onOpenQuick}
                 />
             )}
         </>

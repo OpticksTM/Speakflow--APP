@@ -102,10 +102,10 @@ function micErrorMessage(error) {
     return 'Não foi possível acessar o microfone.';
 }
 
-function isTypingTarget(el) {
-    if (!el) return false;
-    const tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+function isInteractiveTarget(target) {
+    return target instanceof HTMLElement && (
+        target.isContentEditable || Boolean(target.closest('button, a[href], input, textarea, select, [role="button"]'))
+    );
 }
 
 let idCounter = 0;
@@ -303,9 +303,9 @@ export default function useTalk(settings) {
                 level: cfg.level,
                 provider: cfg.provider
             });
-            applyResult(userTurnId, text, data);
+            if (mountedRef.current) applyResult(userTurnId, text, data);
         } catch (error) {
-            handleSendError(userTurnId, error);
+            if (mountedRef.current) handleSendError(userTurnId, error);
         }
     }, [applyResult, handleSendError, setPhase, stopSpeaking]);
 
@@ -333,9 +333,9 @@ export default function useTalk(settings) {
                 level: cfg.level,
                 provider: cfg.provider
             });
-            applyResult(userTurnId, data.heard || '', data);
+            if (mountedRef.current) applyResult(userTurnId, data.heard || '', data);
         } catch (error) {
-            handleSendError(userTurnId, error);
+            if (mountedRef.current) handleSendError(userTurnId, error);
         }
     }, [applyResult, handleSendError, setPhase]);
 
@@ -497,19 +497,16 @@ export default function useTalk(settings) {
     // ---------- Barra de espaço (computador) ----------
     useEffect(() => {
         const handleKeyDown = (event) => {
-            if (event.code !== 'Space' || isTypingTarget(event.target)) return;
+            if (event.code !== 'Space' || isInteractiveTarget(event.target)) return;
 
             event.preventDefault(); // evita rolar a página
             if (event.repeat) return; // segurar a tecla não deve alternar várias vezes
-
-            // Tira o foco de botões para a barra de espaço não "clicar" neles também
-            if (event.target && event.target.tagName === 'BUTTON') event.target.blur();
 
             toggleTalk();
         };
 
         const handleKeyUp = (event) => {
-            if (event.code === 'Space' && !isTypingTarget(event.target)) event.preventDefault();
+            if (event.code === 'Space' && !isInteractiveTarget(event.target)) event.preventDefault();
         };
 
         window.addEventListener('keydown', handleKeyDown);

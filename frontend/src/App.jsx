@@ -1,9 +1,10 @@
 // frontend/src/App.jsx
 
-import React, { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import Talk from './components/Talk';
-import Chat from './components/Chat';
-import Quick from './components/Quick';
+const Chat = lazy(() => import('./components/Chat'));
+const Quick = lazy(() => import('./components/Quick'));
+const Practice = lazy(() => import('./components/Practice'));
 
 const SETTINGS_KEY = 'speakflow_settings_v1';
 
@@ -24,8 +25,8 @@ function loadSettings() {
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
                 // A chave de API nunca é guardada no navegador (o backend usa a do .env)
-                const { apiKey, ...rest } = parsed;
-                return { ...DEFAULT_SETTINGS, ...rest };
+                delete parsed.apiKey;
+                return { ...DEFAULT_SETTINGS, ...parsed };
             }
         }
     } catch {
@@ -36,7 +37,8 @@ function loadSettings() {
 
 function saveSettings(settings) {
     try {
-        const { apiKey, ...safeSettings } = settings;
+        const safeSettings = { ...settings };
+        delete safeSettings.apiKey;
         window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(safeSettings));
     } catch {
         // sem armazenamento: segue sem salvar
@@ -45,7 +47,7 @@ function saveSettings(settings) {
 
 export default function App() {
     const [settings, setSettings] = useState(() => loadSettings());
-    const [mode, setMode] = useState('talk'); // 'talk' = voz | 'chat' = conversa por texto | 'quick' = frase rápida
+    const [mode, setMode] = useState('talk');
 
     useEffect(() => {
         saveSettings(settings);
@@ -57,20 +59,24 @@ export default function App() {
 
     return (
         <main className="w-full min-h-screen bg-[#040B18] flex items-center justify-center p-2 sm:p-4">
-            {mode === 'talk' && (
-                <Talk
-                    settings={settings}
-                    onChangeSettings={handleChangeSettings}
-                    onOpenChat={() => setMode('chat')}
-                    onOpenQuick={() => setMode('quick')}
-                />
-            )}
-            {mode === 'chat' && (
-                <Chat appState={settings} onExit={() => setMode('talk')} onSwitchMode={() => setMode('quick')} />
-            )}
-            {mode === 'quick' && (
-                <Quick appState={settings} onExit={() => setMode('talk')} onSwitchMode={() => setMode('chat')} />
-            )}
+            <Suspense fallback={<p role="status" className="text-slate-200">Carregando…</p>}>
+                {mode === 'talk' && (
+                    <Talk
+                        settings={settings}
+                        onChangeSettings={handleChangeSettings}
+                        onOpenChat={() => setMode('chat')}
+                        onOpenQuick={() => setMode('quick')}
+                        onOpenPractice={() => setMode('practice')}
+                    />
+                )}
+                {mode === 'chat' && (
+                    <Chat appState={settings} onExit={() => setMode('talk')} onSwitchMode={() => setMode('quick')} />
+                )}
+                {mode === 'quick' && (
+                    <Quick appState={settings} onExit={() => setMode('talk')} onSwitchMode={() => setMode('chat')} />
+                )}
+                {mode === 'practice' && <Practice onExit={() => setMode('talk')} />}
+            </Suspense>
         </main>
     );
 }

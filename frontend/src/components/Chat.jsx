@@ -539,6 +539,7 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                             <input
                                 type="text"
                                 value={inputText}
+                                maxLength={2000}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Digite em inglês ou português..."
                                 className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"

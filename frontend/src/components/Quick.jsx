@@ -149,9 +149,9 @@ const LEVEL_BADGE_CLASSES = {
 };
 
 function scoreStyle(score) {
-    if (score >= 90) return { label: 'Excelente!', classes: 'text-teal-300 bg-teal-400/10 border-teal-400/30' };
-    if (score >= 70) return { label: 'Quase lá', classes: 'text-amber-300 bg-amber-400/10 border-amber-400/30' };
-    return { label: 'Tente de novo', classes: 'text-rose-300 bg-rose-400/10 border-rose-400/30' };
+    if (score >= 90) return { classes: 'text-teal-300 bg-teal-400/10 border-teal-400/30' };
+    if (score >= 70) return { classes: 'text-amber-300 bg-amber-400/10 border-amber-400/30' };
+    return { classes: 'text-rose-300 bg-rose-400/10 border-rose-400/30' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -395,7 +395,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 {practice && feedback && (
                                     <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
                                         <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${feedback.classes}`}>
-                                            {practice.score}% · {feedback.label}
+                                            {practice.score}% das palavras reconhecidas
                                         </span>
                                         <span className="text-xs text-slate-400">
                                             Eu ouvi: <span className="italic text-slate-300">{practice.heard}</span>
@@ -535,6 +535,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                             <input
                                 type="text"
                                 value={inputText}
+                                maxLength={600}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Ou digite em português..."
                                 className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"

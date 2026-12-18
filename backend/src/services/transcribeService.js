@@ -55,7 +55,7 @@ function getClient() {
         );
     }
     if (!client) {
-        client = new Groq({ apiKey: process.env.GROQ_API_KEY });
+        client = new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 12000, maxRetries: 0 });
     }
     return client;
 }
@@ -71,7 +71,7 @@ function decodeAudio(audio, mimeType) {
     }
 
     const mime = cleanMime(mimeType);
-    const extension = MIME_EXTENSIONS[mime];
+    const extension = Object.hasOwn(MIME_EXTENSIONS, mime) && MIME_EXTENSIONS[mime];
     if (!extension) {
         throw new TranscriptionError(`Formato de áudio não suportado (${mime || 'desconhecido'}).`, 'BAD_FORMAT', 400);
     }
