@@ -3,8 +3,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useTalk from '../services/useTalk';
 import Brand from './Brand';
-
-const mascot = import.meta.env.BASE_URL + 'speakflow-mascot.webp';
+import GroqSettings from './GroqSettings';
+import MascotPeek from './MascotPeek';
+import { FinishPractice, ReviewPractice } from './PocketPractice';
+import {
+    finishPocketPractice, loadPocketPractice, persistPocketPractice, phraseFromPractice, phraseId, practiceDay, reviewPocketPhrase, savePocketPhrase
+} from '../services/pocketPractice';
 
 /* ------------------------------------------------------------------ */
 /* Animações em CSS puro (não exige configuração extra do Tailwind)    */
@@ -19,8 +23,8 @@ const TALK_STYLES = `
     50%      { transform: scaleY(1); }
 }
 @keyframes st-breathe {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(142, 225, 198, 0.35), 0 10px 30px -8px rgba(142, 225, 198, 0.45); }
-    50%      { box-shadow: 0 0 0 14px rgba(142, 225, 198, 0), 0 10px 40px -8px rgba(142, 225, 198, 0.6); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(139, 223, 197, 0.35), 0 10px 30px -8px rgba(139, 223, 197, 0.45); }
+    50%      { box-shadow: 0 0 0 14px rgba(139, 223, 197, 0), 0 10px 40px -8px rgba(139, 223, 197, 0.6); }
 }
 .st-rise     { animation: st-rise 0.35s ease-out both; }
 .st-wave-bar { animation: st-wave 1s ease-in-out infinite; transform-origin: center; }
@@ -34,10 +38,9 @@ const TALK_STYLES = `
 }
 `;
 
-const GRADIENT_PRIMARY = 'linear-gradient(135deg, #24635c, #2c8579)';
-const GRADIENT_BUBBLE = 'linear-gradient(135deg, #1d394a, #1c4c46)';
-const GRADIENT_ROSE = 'linear-gradient(135deg, #e11d48, #f43f5e)';
-const GRADIENT_ACCENT = 'linear-gradient(135deg, #24635c, #2c8579)';
+const USER_TURN_BACKGROUND = 'var(--sf-user-turn-background)';
+const RECORDING_BACKGROUND = 'var(--color-sf-recording)';
+const CONTROL_BACKGROUND = 'var(--sf-control-background)';
 
 const PERSONA_OPTIONS = [
     { value: 'alex', label: 'Alex', role: 'Amigo casual' },
@@ -187,7 +190,7 @@ function IconClose({ className }) {
 /* ------------------------------------------------------------------ */
 /* Pequenos componentes visuais                                        */
 /* ------------------------------------------------------------------ */
-function TypingDots({ tone = 'text-slate-400' }) {
+function TypingDots({ tone = 'text-sf-muted' }) {
     return (
         <div className={`flex items-center gap-1.5 ${tone}`} aria-label="Carregando">
             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: '0ms' }} />
@@ -250,7 +253,7 @@ const STATUS_TEXT = {
     speaking: 'Falando… toque para interromper e responder'
 };
 
-function MicButton({ phase, level, onClick }) {
+function MicButton({ phase, level, onClick, disabled }) {
     const isListening = phase === 'listening' || phase === 'practicing';
     const isProcessing = phase === 'processing';
     const isSpeaking = phase === 'speaking';
@@ -263,26 +266,27 @@ function MicButton({ phase, level, onClick }) {
                 ? 'Interromper e falar'
                 : 'Falar';
 
-    let background = GRADIENT_PRIMARY;
-    if (isListening) background = GRADIENT_ROSE;
-    if (isProcessing || isSpeaking) background = GRADIENT_ACCENT;
+    const isIdle = phase === 'idle';
+    let background = 'var(--color-sf-mint)';
+    if (isListening) background = RECORDING_BACKGROUND;
+    if (isProcessing || isSpeaking) background = CONTROL_BACKGROUND;
 
     return (
         <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
             {isListening && (
                 <span
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-full bg-rose-500/30 transition-transform duration-100"
+                    className="absolute inset-0 rounded-full bg-sf-recording/30 transition-transform duration-100"
                     style={{ transform: `scale(${1 + level * 0.7})` }}
                 />
             )}
             <button
                 type="button"
                 onClick={onClick}
-                disabled={isProcessing}
+                disabled={isProcessing || disabled}
                 aria-label={label}
-                className={`relative flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white shadow-xl transition-transform duration-200 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 active:scale-95 disabled:cursor-wait ${
-                    phase === 'idle' ? 'st-breathe' : ''
+                className={`relative flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-white/20 shadow-xl transition-transform duration-200 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 active:scale-95 disabled:cursor-wait ${
+                    isIdle ? 'st-breathe text-sf-night' : 'text-sf-cream'
                 }`}
                 style={{ background }}
             >
@@ -381,7 +385,7 @@ function UserTurn({ turn, practice, showTranslations, canPractice, canEdit, busy
             {/* O que você disse */}
             <div
                 className={`max-w-[88%] rounded-2xl border border-white/15 px-4 py-3 shadow-lg shadow-sf-night/40 sm:max-w-[80%] ${isError ? 'opacity-80' : ''}`}
-                style={{ background: GRADIENT_BUBBLE }}
+                style={{ background: USER_TURN_BACKGROUND }}
             >
                 {isPending ? (
                     <TypingDots tone="text-sf-cream" />
@@ -481,28 +485,21 @@ function DailyOpeningTurn({ turn, showTranslations, busy, canPractice, practice,
 
     return (
         <section className="shrink-0 rounded-3xl border border-sf-edge bg-sf-surface p-4 sm:px-6 sm:py-5">
-            <div className="grid grid-cols-[minmax(0,1fr)_clamp(4.75rem,25vw,7.75rem)] items-center gap-3">
-                <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <h2 className="text-xs font-semibold tracking-wide text-sf-mint">Pergunta de hoje</h2>
-                        <button
-                            type="button"
-                            onClick={() => onSpeak(turn.text, 0.8)}
-                            disabled={busy || !canListen}
-                            aria-label="Ouvir pergunta de hoje"
-                            title="Ouvir pergunta de hoje"
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-sf-mint hover:bg-sf-mint/10 focus-visible:ring-2 focus-visible:ring-sf-mint disabled:opacity-40"
-                        >
-                            <IconSpeaker />
-                        </button>
-                    </div>
-                    <p lang="en" className="text-xl leading-tight font-semibold tracking-tight text-sf-cream sm:text-2xl">{turn.text}</p>
-                    {showTranslations && <p className="mt-1 text-sm text-sf-muted">{turn.translation}</p>}
-                </div>
-                <div className="rounded-full bg-sf-mint/10 p-1">
-                    <img src={mascot} alt="" width="400" height="400" className="aspect-square w-full object-contain" />
-                </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-xs font-semibold tracking-wide text-sf-mint">Pergunta de hoje</h2>
+                <button
+                    type="button"
+                    onClick={() => onSpeak(turn.text, 0.8)}
+                    disabled={busy || !canListen}
+                    aria-label="Ouvir pergunta de hoje"
+                    title="Ouvir pergunta de hoje"
+                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-sf-mint hover:bg-sf-mint/10 focus-visible:ring-2 focus-visible:ring-sf-mint disabled:opacity-40"
+                >
+                    <IconSpeaker />
+                </button>
             </div>
+            <p lang="en" className="text-xl leading-tight font-semibold tracking-tight text-sf-cream sm:text-2xl">{turn.text}</p>
+            {showTranslations && <p className="mt-1 text-sm text-sf-muted">{turn.translation}</p>}
 
             <fieldset className="mt-3 border-t border-sf-edge pt-3">
                 <legend className="sr-only">Ideias de resposta</legend>
@@ -530,9 +527,32 @@ function DailyOpeningTurn({ turn, showTranslations, busy, canPractice, practice,
                         <SmallPill label="Praticar essa frase" disabled={!canPractice} onClick={() => onPractice(turn.id, selected.en)}><IconMic /></SmallPill>
                     </div>
                 </div>
-                <p className="mt-2 text-xs text-sf-muted">Você também pode responder em português.</p>
+                <p className="mt-2 text-xs text-sf-muted">Você pode responder em português ou dizer o que quer treinar.</p>
                 {practice?.expected === selected.en && <PracticeFeedback practice={practice} />}
             </fieldset>
+        </section>
+    );
+}
+
+const SCENARIO_EXAMPLES = [
+    { label: 'No café', request: 'Quero conversar com um barista para fazer um pedido no café.' },
+    { label: 'Entrevista', request: 'Quero ensaiar uma entrevista de emprego e praticar como me apresentar.' },
+    { label: 'No hotel', request: 'Quero ensaiar o check-in de uma reserva no hotel.' }
+];
+
+function ScenarioOpening({ busy, canRecord, onChoose, onDaily }) {
+    return (
+        <section id="pocket-start" className="shrink-0 rounded-3xl border border-sf-edge/70 bg-sf-surface p-5 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-sf-cream sm:text-3xl">O que você quer ensaiar?</h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-sf-muted">{canRecord ? 'Diga em português o que quer treinar ou escolha uma situação.' : 'Escreva em português o que quer treinar ou escolha uma situação.'}</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+                {SCENARIO_EXAMPLES.map(({ label, request }) => (
+                    <SmallPill key={label} label={label} disabled={busy} onClick={() => onChoose(request)} />
+                ))}
+            </div>
+            <button type="button" onClick={onDaily} className="mt-2 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-sf-mint hover:underline focus-visible:ring-2 focus-visible:ring-sf-mint">
+                Praticar com a pergunta de hoje
+            </button>
         </section>
     );
 }
@@ -565,7 +585,7 @@ function AiTurn({ turn, isDailyOpening, showTranslations, busy, canPractice, pra
     );
 }
 
-function ReplyHint({ suggestions, showTranslation, busy, onSpeak, onUse }) {
+function ReplyHint({ suggestions, showTranslation, busy, onSpeak, onUse, onSave, savedPhrases, onRepeat, practice }) {
     const [index, setIndex] = useState(0);
     const suggestion = suggestions[index];
     const canListen = typeof window.speechSynthesis?.speak === 'function';
@@ -584,11 +604,20 @@ function ReplyHint({ suggestions, showTranslation, busy, onSpeak, onUse }) {
                 <SmallPill label="Devagar" disabled={busy || !canListen} onClick={() => onSpeak(suggestion.en, 0.55)}>
                     <IconSlow className="h-4 w-4" />
                 </SmallPill>
+                {onRepeat && <SmallPill label="Repetir" disabled={busy} onClick={() => onRepeat(suggestion.en)}><IconMic /></SmallPill>}
                 {suggestions.length > 1 && (
                     <SmallPill label="Outra opção" onClick={() => setIndex((index + 1) % suggestions.length)} />
                 )}
                 {onUse && <SmallPill label="Usar no texto" disabled={busy} onClick={() => onUse(suggestion.en)} />}
+                {suggestion.pt && (
+                    <SmallPill
+                        label={savedPhrases.has(phraseId(suggestion.en)) ? 'Frase guardada' : 'Guardar frase'}
+                        disabled={savedPhrases.has(phraseId(suggestion.en))}
+                        onClick={() => onSave(suggestion)}
+                    />
+                )}
             </div>
+            {practice?.expected === suggestion.en && <PracticeFeedback practice={practice} />}
         </section>
     );
 }
@@ -612,7 +641,7 @@ function OptionChips({ options, value, onSelect }) {
                                 ? 'border-white/20 text-white shadow-md'
                                 : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                         }`}
-                        style={isActive ? { background: GRADIENT_ACCENT } : undefined}
+                        style={isActive ? { background: CONTROL_BACKGROUND } : undefined}
                     >
                         {option.label}
                     </button>
@@ -632,12 +661,12 @@ function Toggle({ checked, onChange, label, hint }) {
             className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition-colors duration-200 hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60"
         >
             <span>
-                <span className="block text-sm font-medium text-slate-100">{label}</span>
-                {hint && <span className="mt-0.5 block text-xs text-slate-400">{hint}</span>}
+                <span className="block text-sm font-medium text-sf-cream">{label}</span>
+                {hint && <span className="mt-0.5 block text-xs text-sf-muted">{hint}</span>}
             </span>
             <span
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${checked ? '' : 'bg-white/15'}`}
-                style={checked ? { background: GRADIENT_PRIMARY } : undefined}
+                style={checked ? { background: CONTROL_BACKGROUND } : undefined}
             >
                 <span
                     className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${checked ? 'left-[22px]' : 'left-0.5'}`}
@@ -676,6 +705,7 @@ function SettingsSheet({ settings, onChange, onClose, onClear }) {
                 </div>
 
                 <div className="flex flex-col gap-5">
+                    <GroqSettings />
                     <section>
                         <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Com quem você fala</h3>
                         <OptionChips options={PERSONA_OPTIONS} value={persona} onSelect={(value) => onChange({ persona: value })} />
@@ -690,6 +720,12 @@ function SettingsSheet({ settings, onChange, onClose, onClear }) {
                     </section>
 
                     <section className="flex flex-col gap-2">
+                        <Toggle
+                            label="Voz natural do Alex"
+                            hint="Usa a voz neural da Groq e pode consumir créditos."
+                            checked={settings.coachVoice === 'natural'}
+                            onChange={value => onChange({ coachVoice: value ? 'natural' : 'device' })}
+                        />
                         <Toggle
                             label="Falar as respostas"
                             hint="A IA lê a resposta em voz alta (mais devagar no nível iniciante)"
@@ -728,18 +764,21 @@ function SettingsSheet({ settings, onChange, onClose, onClear }) {
 /* ------------------------------------------------------------------ */
 /* Componente principal                                                */
 /* ------------------------------------------------------------------ */
-export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQuick, onOpenPractice }) {
+export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQuick, onOpenPractice, scenarioRequest, onScenarioOpened }) {
     const {
         turns,
         phase,
+        speechActive,
         level,
         practice,
         errorMessage,
         clearError,
         voiceAvailable,
         toggleTalk,
+        recordScenario,
         sendText,
         practiceTurn,
+        practicePhrase,
         retryTurn,
         dismissTranscript,
         clearConversation,
@@ -748,13 +787,20 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
         speak
     } = useTalk(settings);
 
+    const [online, setOnline] = useState(() => navigator.onLine);
+    const [reviewOpen, setReviewOpen] = useState(false);
+    const [progress, setProgress] = useState(loadPocketPractice);
+    const [reviewFeedback, setReviewFeedback] = useState('');
     const [inputText, setInputText] = useState('');
     const [hintTurnId, setHintTurnId] = useState(null);
+    const [showDaily, setShowDaily] = useState(false);
+    const [openingLanguage, setOpeningLanguage] = useState('pt');
     const [showSettings, setShowSettings] = useState(false);
     const [showTextInput, setShowTextInput] = useState(
-        () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 640px)').matches
+        () => !voiceAvailable || window.matchMedia('(min-width: 640px)').matches
     );
-    const endRef = useRef(null);
+    const conversationRef = useRef(null);
+    const openedScenario = useRef('');
 
     const persona = findOption(PERSONA_OPTIONS, settings.persona);
     const topicOption = findOption(TOPIC_OPTIONS, settings.topic);
@@ -762,25 +808,74 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
     const showTranslations = settings.showTranslations !== false;
 
     const isBusy = phase === 'processing' || phase === 'listening' || phase === 'practicing';
+    const mascotPhase = speechActive && phase === 'idle' ? 'speaking' : phase;
     const latestOpening = turns.findLast(turn => Number.isInteger(turn.dailyDay));
+    const day = practiceDay();
+    const recentTurns = latestOpening ? turns.slice(turns.indexOf(latestOpening) + 1) : [];
+    const lastScenario = recentTurns.findLastIndex(turn => turn.scenarioStarted);
+    const session = progress.sessions.find(item => item.day === day);
+    const finished = Boolean(session);
+    const finishPhrase = finished
+        ? progress.phrases.find(phrase => phrase.id === session.phraseId)
+        : recentTurns.slice(lastScenario + 1).some(turn => turn.role === 'user' && turn.status === 'done') && latestOpening?.dailyDay === day
+            ? phraseFromPractice(recentTurns, latestOpening)
+            : null;
+    const savedPhrases = new Set(progress.phrases.map(phrase => phrase.id));
+    const duePhrase = progress.phrases.find(phrase => phrase.dueDay <= day);
+    const currentReview = turns.findLast(turn => turn.needsReview);
     const lastAiTurn = turns.findLast(turn => turn.role === 'ai');
     const lastUserTurn = turns.findLast(turn => turn.role === 'user');
     const hintOpen = hintTurnId === lastAiTurn?.id;
-    const openingOnly = !hintOpen && turns.length === 1 && turns[0] === latestOpening;
+    const openingOnly = !hintOpen && !reviewOpen && !currentReview && turns.at(-1) === latestOpening;
+    const showStarter = openingOnly && online && !showDaily;
+    const displayedTurns = turns.filter(turn => !turn.needsReview && !(showStarter && turn === latestOpening));
     const suggestions = Array.isArray(lastAiTurn?.suggestions)
         ? lastAiTurn.suggestions.filter(item => typeof item?.en === 'string' && item.en.trim())
         : [];
 
     useEffect(() => {
-        if (endRef.current && typeof endRef.current.scrollIntoView === 'function') {
-            endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        const syncConnection = () => setOnline(navigator.onLine);
+        const syncProgress = () => setProgress(loadPocketPractice());
+        window.addEventListener('online', syncConnection);
+        window.addEventListener('offline', syncConnection);
+        window.addEventListener('storage', syncProgress);
+        return () => {
+            window.removeEventListener('online', syncConnection);
+            window.removeEventListener('offline', syncConnection);
+            window.removeEventListener('storage', syncProgress);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!scenarioRequest || !online || openedScenario.current === scenarioRequest) return;
+        openedScenario.current = scenarioRequest;
+        void sendText(scenarioRequest, undefined, true);
+        onScenarioOpened();
+    }, [online, onScenarioOpened, scenarioRequest, sendText]);
+
+    const savePractice = (update) => {
+        const next = update(loadPocketPractice(progress));
+        persistPocketPractice(next);
+        setProgress(next);
+    };
+
+    useEffect(() => {
+        const conversation = conversationRef.current;
+        if (!conversation) return;
+        if (openingOnly && displayedTurns.length <= 1) {
+            conversation.scrollTop = 0;
+            return;
         }
-    }, [turns, phase, hintOpen]);
+        conversation.scrollTo({
+            top: conversation.scrollHeight,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+    }, [turns, hintOpen, openingOnly, reviewOpen, finished, reviewFeedback, showDaily, displayedTurns.length]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!inputText.trim() || isBusy) return;
-        sendText(inputText);
+        if (!inputText.trim() || isBusy || !online) return;
+        sendText(inputText, undefined, showStarter);
         setInputText('');
     };
 
@@ -791,27 +886,47 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
         speakTurnText(text, rate);
     };
 
+    const finishPractice = () => {
+        stopSpeaking();
+        savePractice(current => finishPocketPractice(current, day, finishPhrase));
+    };
+
+    const answerReview = (remembered) => {
+        savePractice(current => reviewPocketPhrase(current, duePhrase.id, day, remembered));
+        setReviewOpen(false);
+        setReviewFeedback(remembered ? 'Frase revisada.' : 'Vamos tentar essa frase de novo amanhã.');
+    };
+
     const useHint = (text) => {
         setInputText(text);
         setShowTextInput(true);
         setHintTurnId(null);
     };
 
-    const voiceInputLanguage = settings.voiceInputLanguage === 'pt' ? 'pt' : 'en';
-    const statusText = voiceAvailable
-        ? STATUS_TEXT[phase] || (voiceInputLanguage === 'pt' ? 'Toque e fale em português' : 'Toque e fale em inglês')
-        : 'Este navegador não grava áudio. Use o texto.';
+    const startScenarioRecording = (language) => {
+        setOpeningLanguage(language);
+        onChangeSettings({ voiceInputLanguage: language });
+        recordScenario(language);
+    };
+
+    const voiceInputLanguage = showStarter ? openingLanguage : settings.voiceInputLanguage === 'pt' ? 'pt' : 'en';
+    const statusText = !online
+        ? 'Sem conexão. Ouça as frases prontas e revise as que guardou.'
+        : voiceAvailable
+            ? STATUS_TEXT[phase] || (voiceInputLanguage === 'pt' ? 'Toque e fale em português' : 'Toque e fale em inglês')
+            : 'Este navegador não grava áudio. Use o texto.';
 
     return (
         <>
             <style>{TALK_STYLES}</style>
 
             <div
-                className="fixed left-0 top-0 z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-sf-panel text-sf-cream sm:static sm:mx-auto sm:h-[min(46rem,94vh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-white/10 sm:shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)]"
+                className="fixed left-0 top-0 z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-sf-panel text-sf-cream sm:static sm:mx-auto sm:h-[min(48rem,94vh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-white/10 sm:shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)]"
             >
                 {/* Cabeçalho */}
-                <header className="flex items-center justify-between border-b border-sf-edge bg-sf-panel px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
+                <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-sf-edge bg-sf-panel px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-4 sm:px-6">
                     <Brand as="h1" subtitle={[persona.label, topicOption.label, levelOption.label].join(' · ')} />
+                    <MascotPeek phase={mascotPhase} />
                     <button
                         type="button"
                         onClick={() => setShowSettings(true)}
@@ -824,14 +939,23 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                 </header>
 
                 <nav aria-label="Modos de prática" className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5 sm:px-6">
-                    <button type="button" onClick={onOpenPractice} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Treino guiado</button>
+                    <button type="button" onClick={onOpenPractice} className="min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/10">Cenários</button>
                     <button type="button" onClick={onOpenChat} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Chat</button>
                     <button type="button" onClick={onOpenQuick} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Frase rápida</button>
+                    {duePhrase && (
+                        <button
+                            type="button"
+                            aria-controls={reviewOpen ? 'pocket-review' : undefined}
+                            aria-expanded={reviewOpen}
+                            onClick={() => { setReviewFeedback(''); setReviewOpen(true); }}
+                            className="min-h-11 cursor-pointer rounded-lg px-3 text-sm font-semibold text-sf-mint hover:bg-sf-mint/10"
+                        >Revisar frase</button>
+                    )}
                 </nav>
 
                 {/* Conversa */}
-                <div className={'st-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6' + (openingOnly ? ' justify-center-safe' : '')}>
-                    {turns.map((turn) => (
+                <div ref={conversationRef} className={'st-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6' + (openingOnly ? ' justify-center-safe' : '')}>
+                    {displayedTurns.map((turn) => (
                         turn.role === 'ai' ? (
                             <AiTurn
                                 key={turn.id}
@@ -840,7 +964,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                 showTranslations={showTranslations}
                                 busy={isBusy}
                                 practice={practice?.turnId === turn.id ? practice : null}
-                                canPractice={voiceAvailable && !isBusy}
+                                canPractice={voiceAvailable && online && !isBusy}
                                 onPractice={practiceTurn}
                                 onSpeak={turn === latestOpening ? speakHint : speakTurnText}
                             />
@@ -850,17 +974,44 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                 turn={turn}
                                 practice={practice && practice.turnId === turn.id ? practice : null}
                                 showTranslations={showTranslations}
-                                canPractice={voiceAvailable && !isBusy}
+                                canPractice={voiceAvailable && online && !isBusy}
                                 canEdit={turn === lastUserTurn && turn.status === 'done' && turn.source !== 'text' && Boolean(turn.heard)}
                                 onSpeak={speakHint}
                                 onPractice={practiceTurn}
                                 onRetry={retryTurn}
-                                busy={isBusy}
+                                busy={isBusy || !online}
                                 onSend={sendText}
                                 onDismiss={dismissTranscript}
                             />
                         )
                     ))}
+
+                    {showStarter && (
+                        <ScenarioOpening
+                            busy={isBusy}
+                            canRecord={voiceAvailable}
+                            onChoose={request => sendText(request, undefined, true)}
+                            onDaily={() => setShowDaily(true)}
+                        />
+                    )}
+
+                    {finishPhrase && !reviewOpen && (
+                        <FinishPractice phrase={finishPhrase} finished={finished} disabled={isBusy} onFinish={finishPractice} onSpeak={speakHint} />
+                    )}
+                    {reviewOpen && duePhrase && (
+                        <ReviewPractice
+                            key={duePhrase.id}
+                            phrase={duePhrase}
+                            recognition={practice?.turnId === 'review:' + duePhrase.id ? practice : null}
+                            canPractice={voiceAvailable && online}
+                            disabled={isBusy}
+                            onPractice={practicePhrase}
+                            onSpeak={speakHint}
+                            onReview={answerReview}
+                            onClose={() => setReviewOpen(false)}
+                        />
+                    )}
+                    {reviewFeedback && <p role="status" className="text-sm text-sf-mint">{reviewFeedback}</p>}
 
                     {hintOpen && (
                         <ReplyHint
@@ -870,13 +1021,27 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                             busy={isBusy}
                             onSpeak={speakHint}
                             onUse={!inputText.trim() ? useHint : undefined}
+                            onSave={phrase => savePractice(current => savePocketPhrase(current, day, phrase))}
+                            savedPhrases={savedPhrases}
+                            practice={practice?.turnId === 'hint:' + lastAiTurn.id ? practice : null}
+                            onRepeat={voiceAvailable && online ? text => practicePhrase('hint:' + lastAiTurn.id, text) : undefined}
                         />
                     )}
-                    <div ref={endRef} />
                 </div>
 
                 {/* Rodapé: erro, texto e microfone */}
                 <div className="border-t border-white/10 bg-black/20 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+                    {currentReview && (
+                        <div className="mb-3 rounded-xl border border-sf-edge bg-sf-surface p-3">
+                            <TranscriptReview
+                                key={currentReview.id}
+                                turn={currentReview}
+                                busy={isBusy || !online}
+                                onSend={sendText}
+                                onClose={() => dismissTranscript(currentReview.id)}
+                            />
+                        </div>
+                    )}
                     {errorMessage && (
                         <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
                             <span>{errorMessage}</span>
@@ -901,7 +1066,10 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                         type="button"
                                         aria-pressed={voiceInputLanguage === language}
                                         disabled={isBusy}
-                                        onClick={() => onChangeSettings({ voiceInputLanguage: language })}
+                                        onClick={() => {
+                                            if (showStarter) setOpeningLanguage(language);
+                                            onChangeSettings({ voiceInputLanguage: language });
+                                        }}
                                         className="min-h-8 cursor-pointer rounded-full px-2.5 text-xs text-sf-muted hover:text-sf-cream aria-pressed:bg-sf-mint/15 aria-pressed:font-semibold aria-pressed:text-sf-mint"
                                     >
                                         {label}
@@ -932,15 +1100,15 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                                 value={inputText}
                                 maxLength={2000}
                                 onChange={(e) => setInputText(e.target.value)}
-                                placeholder="Ou digite aqui, em português ou inglês..."
-                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+                                placeholder={showStarter ? 'Digite o que você quer ensaiar…' : 'Ou digite aqui, em português ou inglês...'}
+                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-sf-cream placeholder-slate-500 focus:outline-none"
                             />
                             <button
                                 type="submit"
-                                disabled={!inputText.trim() || isBusy}
+                                disabled={!inputText.trim() || isBusy || !online}
                                 aria-label="Enviar texto"
                                 className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
-                                style={{ background: GRADIENT_ACCENT }}
+                                style={{ background: CONTROL_BACKGROUND }}
                             >
                                 <IconSend className="h-4 w-4" />
                             </button>
@@ -955,7 +1123,12 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                             <IconKeyboard className="h-5 w-5" />
                         </IconCircleButton>
 
-                        <MicButton phase={voiceAvailable ? phase : 'idle'} level={level} onClick={toggleTalk} />
+                        <MicButton
+                            phase={voiceAvailable ? phase : 'idle'}
+                            level={level}
+                            onClick={showStarter && !isBusy ? () => startScenarioRecording(openingLanguage) : toggleTalk}
+                            disabled={!online || !voiceAvailable}
+                        />
 
                         {phase === 'speaking' ? (
                             <IconCircleButton label="Parar de falar" onClick={stopSpeaking}>
@@ -968,7 +1141,7 @@ export default function Talk({ settings, onChangeSettings, onOpenChat, onOpenQui
                         )}
                     </div>
 
-                    <p className="mt-2.5 text-center text-xs text-slate-400" aria-live="polite">
+                    <p className="mt-2.5 text-center text-xs text-sf-muted" aria-live="polite">
                         {statusText}
                     </p>
                     <p className="mt-1 hidden text-center text-[11px] text-slate-500 sm:block">

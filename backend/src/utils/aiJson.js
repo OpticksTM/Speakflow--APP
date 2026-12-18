@@ -131,6 +131,7 @@ function normalizeAiResponse(parsed, userMessage) {
         userLanguage,
         userTranslation: sameText(userTranslation, userMessage) ? '' : userTranslation,
         correction,
+        ...(data.scenarioStarted === true ? { scenarioStarted: true } : {}),
         ...(correction && tip ? { correctionTip: tip } : {}),
         reply,
         translation: str(data.translation),

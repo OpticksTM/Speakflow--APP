@@ -1,3 +1,5 @@
+import { practiceDay } from './pocketPractice';
+
 const OPENINGS = {
     'diário': [
         {
@@ -64,7 +66,7 @@ const OPENINGS = {
 };
 
 export function withDailyOpening(turns, topic, date = new Date()) {
-    const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    const day = practiceDay(date);
     const lastOpening = turns.findLast(turn => Number.isInteger(turn.dailyDay));
     if (lastOpening && lastOpening.dailyDay >= day) return turns;
 

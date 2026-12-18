@@ -4,10 +4,12 @@ const cors = require('cors');
 require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
 const db = require('./config/db');
+const { pilotAccess } = require('./config/pilotAccess');
 const { createTables } = require('./models/initDb');
 const { getGroqChatCompletion, getGroqTranslation } = require('./services/groqService');
 const { getGeminiChatCompletion, getGeminiTranslation, getGeminiText } = require('./services/geminiService');
 const { transcribeAudio, TranscriptionError } = require('./services/transcribeService');
+const { synthesizeSpeech } = require('./services/ttsService');
 
 const providers = {
     gemini: { key: 'GEMINI_API_KEY', chat: getGeminiChatCompletion, translate: getGeminiTranslation },
@@ -27,11 +29,13 @@ function readText(value) {
 
 function readContext(body) {
     const config = body.config || {};
+    const startScenario = body.startScenario === true;
     return {
         persona: body.persona || config.persona,
         topic: body.topic || config.topic,
         level: body.level || config.level,
-        history: body.history || config.history
+        history: startScenario ? [] : body.history || config.history,
+        startScenario
     };
 }
 
@@ -102,7 +106,8 @@ async function callAi(operation, text, body, { voiceTranscript = false } = {}) {
     let lastError;
     for (const provider of active) {
         try {
-            const result = await providers[provider][operation](text, context);
+            const answer = await providers[provider][operation](text, context);
+            const result = operation === 'chat' && context.startScenario ? { ...answer, scenarioStarted: true } : answer;
             void saveConversation(body.userId, provider, text, result);
             return result;
         } catch (error) {
@@ -127,6 +132,7 @@ function sendTranscriptionError(res, error) {
 
 function createApp() {
     const app = express();
+    if (process.env.SPEAKFLOW_PILOT_PASSWORD) app.use(pilotAccess(process.env.SPEAKFLOW_PILOT_PASSWORD));
     if (process.env.CORS_ORIGIN) app.use(cors({ origin: process.env.CORS_ORIGIN }));
 
     const textJson = express.json({ limit: '128kb' });
@@ -134,6 +140,29 @@ function createApp() {
 
     app.get('/api/health', (req, res) => {
         res.json({ ok: true, providers: configuredProviders(), transcription: Boolean(process.env.GROQ_API_KEY) });
+    });
+
+    app.post('/api/speech', textJson, async (req, res) => {
+        const input = readText(req.body?.text);
+        if (!input || Array.from(input).length > 200) {
+            return res.status(400).json({ error: 'Envie uma frase de até 200 caracteres.' });
+        }
+        if (!process.env.GROQ_API_KEY) {
+            return res.status(503).json({ error: 'A voz neural precisa de uma chave da Groq.' });
+        }
+        const controller = new AbortController();
+        res.on('close', () => {
+            if (!res.writableEnded) controller.abort();
+        });
+
+        try {
+            const audio = await synthesizeSpeech(input, controller.signal);
+            if (res.destroyed) return;
+            return res.type('audio/wav').set('Cache-Control', 'no-store').send(audio);
+        } catch (error) {
+            if (res.destroyed) return;
+            return sendAiError(res, error);
+        }
     });
 
     app.post('/api/chat', textJson, async (req, res) => {
@@ -173,6 +202,7 @@ function createApp() {
 
     app.post('/api/voice', audioJson, async (req, res) => {
         const body = req.body || {};
+        const startedAt = performance.now();
         let heard;
         try {
             ({ text: heard } = await transcribeAudio(
@@ -182,8 +212,13 @@ function createApp() {
         } catch (error) {
             return sendTranscriptionError(res, error);
         }
+        const transcribedAt = performance.now();
         try {
-            return res.json({ heard, ...await callAi('chat', heard, body, { voiceTranscript: true }) });
+            const answer = await callAi('chat', heard, body, { voiceTranscript: true });
+            const transcribeMs = Math.round(transcribedAt - startedAt);
+            const replyMs = Math.round(performance.now() - transcribedAt);
+            res.set('Server-Timing', 'transcribe;dur=' + transcribeMs + ', reply;dur=' + replyMs);
+            return res.json({ heard, ...answer });
         } catch (error) {
             return sendAiError(res, error, heard);
         }

@@ -31,10 +31,9 @@ const CHAT_STYLES = `
 }
 `;
 
-const GRADIENT_PRIMARY = 'linear-gradient(135deg, #24635c, #2c8579)';
-const GRADIENT_BUBBLE = 'linear-gradient(135deg, #1d394a, #1c4c46)';
-const GRADIENT_ROSE = 'linear-gradient(135deg, #e11d48, #f43f5e)';
-const GRADIENT_ACCENT = 'linear-gradient(135deg, #24635c, #2c8579)';
+const USER_TURN_BACKGROUND = 'var(--sf-user-turn-background)';
+const RECORDING_BACKGROUND = 'var(--color-sf-recording)';
+const CONTROL_BACKGROUND = 'var(--sf-control-background)';
 
 /* ------------------------------------------------------------------ */
 /* Ícones SVG minimalistas (sem biblioteca externa)                    */
@@ -158,14 +157,14 @@ function Avatar({ initial, size = 'md' }) {
     return (
         <div
             className={`flex shrink-0 items-center justify-center rounded-full border border-white/15 font-semibold text-white shadow-md ${sizeClasses}`}
-            style={{ background: GRADIENT_ACCENT }}
+            style={{ background: CONTROL_BACKGROUND }}
         >
             {initial}
         </div>
     );
 }
 
-function TypingDots({ tone = 'text-slate-400' }) {
+function TypingDots({ tone = 'text-sf-muted' }) {
     return (
         <div className={`flex items-center gap-1.5 ${tone}`} aria-label="Carregando">
             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: '0ms' }} />
@@ -252,7 +251,7 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                         <BrandMark />
                         <div className="leading-tight">
                             <h2 className="text-[15px] font-semibold tracking-tight text-white">{persona.name}</h2>
-                            <p className="mt-0.5 text-xs text-slate-400">{persona.role}</p>
+                            <p className="mt-0.5 text-xs text-sf-muted">{persona.role}</p>
                         </div>
                         <div className="ml-1 hidden items-center gap-2 sm:flex">
                             <span className="rounded-full border border-sf-mint/20 bg-sf-mint/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sf-mint">
@@ -307,7 +306,7 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                                 ? 'border-white/15 shadow-lg shadow-sf-night/40 hover:shadow-sf-edge/50'
                                                 : 'border-white/10 bg-white/5 hover:bg-white/[0.08]'
                                         } ${isError ? 'opacity-70' : ''}`}
-                                        style={isUser ? { background: GRADIENT_BUBBLE } : undefined}
+                                        style={isUser ? { background: USER_TURN_BACKGROUND } : undefined}
                                     >
                                         <p className="text-[15px] font-medium leading-relaxed text-white">{msg.text}</p>
 
@@ -326,7 +325,7 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                         {!isPending && !isError && msg.translation && (
                                             <p
                                                 className={`mt-3 border-t pt-3 text-sm italic leading-relaxed ${
-                                                    isUser ? 'border-white/20 text-cyan-50/85' : 'border-white/10 text-slate-400'
+                                                    isUser ? 'border-white/20 text-cyan-50/85' : 'border-white/10 text-sf-muted'
                                                 }`}
                                             >
                                                 {msg.translation}
@@ -398,7 +397,7 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                 {/* Sugestões */}
                 {currentSuggestions.length > 0 && (
                     <div className="border-t border-white/10 bg-black/10 px-5 pb-2 pt-3.5 sm:px-8">
-                        <div className="mb-2.5 flex items-center justify-between text-xs text-slate-400">
+                        <div className="mb-2.5 flex items-center justify-between text-xs text-sf-muted">
                             <span className="inline-flex items-center gap-1.5">
                                 <IconSpark className="h-3.5 w-3.5 text-sf-mint" />
                                 Sugestões do que você pode falar
@@ -425,9 +424,9 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                             className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                                             style={{ background: 'radial-gradient(120% 120% at 0% 0%, rgba(44, 140, 220, 0.2), transparent 60%)' }}
                                         />
-                                        <span className="relative block text-[13px] font-semibold leading-snug text-slate-100">{sug.en}</span>
+                                        <span className="relative block text-[13px] font-semibold leading-snug text-sf-cream">{sug.en}</span>
                                         {sug.pt && (
-                                            <span className="relative mt-1.5 block text-[11px] italic leading-snug text-slate-400">{sug.pt}</span>
+                                            <span className="relative mt-1.5 block text-[11px] italic leading-snug text-sf-muted">{sug.pt}</span>
                                         )}
                                     </button>
                                 ))}
@@ -442,17 +441,17 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                         {/* Botão de gravar com glow e ondas */}
                         <div className="relative shrink-0">
                             {isRecording && (
-                                <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-rose-500/30" />
+                                <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-sf-recording/30" />
                             )}
                             <button
                                 type="button"
                                 onClick={isRecording ? stopListening : startListening}
                                 disabled={isThinking && !isRecording}
                                 aria-label={isRecording ? 'Parar gravação' : 'Gravar'}
-                                className={`relative inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 px-5 text-xs font-semibold uppercase tracking-wide text-white transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                    isRecording ? 'sf-glow' : 'shadow-lg shadow-sf-night/40'
+                                className={`relative inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 px-5 text-xs font-semibold uppercase tracking-wide transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    isRecording ? 'sf-glow text-sf-cream' : 'text-sf-night shadow-lg shadow-sf-night/40'
                                 }`}
-                                style={{ background: isRecording ? GRADIENT_ROSE : GRADIENT_PRIMARY }}
+                                style={{ background: isRecording ? RECORDING_BACKGROUND : 'var(--color-sf-mint)' }}
                             >
                                 {isRecording ? (
                                     <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">
@@ -479,9 +478,9 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                 disabled={isRecording}
                                 title="Falar em português"
                                 className={`cursor-pointer rounded-full px-3 py-2 transition-all duration-200 disabled:cursor-not-allowed ${
-                                    recognitionLang === 'pt-BR' ? 'text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                                    recognitionLang === 'pt-BR' ? 'text-white shadow' : 'text-sf-muted hover:text-slate-200'
                                 }`}
-                                style={recognitionLang === 'pt-BR' ? { background: GRADIENT_ACCENT } : undefined}
+                                style={recognitionLang === 'pt-BR' ? { background: CONTROL_BACKGROUND } : undefined}
                             >
                                 PT
                             </button>
@@ -491,9 +490,9 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                 disabled={isRecording}
                                 title="Falar em inglês"
                                 className={`cursor-pointer rounded-full px-3 py-2 transition-all duration-200 disabled:cursor-not-allowed ${
-                                    recognitionLang === 'en-US' ? 'text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                                    recognitionLang === 'en-US' ? 'text-white shadow' : 'text-sf-muted hover:text-slate-200'
                                 }`}
-                                style={recognitionLang === 'en-US' ? { background: GRADIENT_ACCENT } : undefined}
+                                style={recognitionLang === 'en-US' ? { background: CONTROL_BACKGROUND } : undefined}
                             >
                                 EN
                             </button>
@@ -510,14 +509,14 @@ export default function Chat({ appState, onExit, onSwitchMode }) {
                                 maxLength={2000}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Digite em inglês ou português..."
-                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-sf-cream placeholder-slate-500 focus:outline-none"
                             />
                             <button
                                 type="submit"
                                 disabled={!inputText.trim() || isThinking}
                                 aria-label="Enviar"
                                 className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
-                                style={{ background: GRADIENT_ACCENT }}
+                                style={{ background: CONTROL_BACKGROUND }}
                             >
                                 <IconSend className="h-4 w-4" />
                             </button>

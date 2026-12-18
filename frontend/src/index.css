@@ -1,22 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-    --color-sf-night: #091522;
-    --color-sf-panel: #102032;
-    --color-sf-surface: #172b3d;
-    --color-sf-edge: #2d4355;
-    --color-sf-cream: #faf2e4;
-    --color-sf-muted: #b0bfcb;
-    --color-sf-mint: #8ee1c6;
-    --color-sf-mint-soft: #b7eddd;
-    --color-sf-deep-mint: #287970;
+    --color-sf-night: #0B1721;
+    --color-sf-panel: #132431;
+    --color-sf-surface: #1A303D;
+    --color-sf-edge: #36515C;
+    --color-sf-cream: #F7EFE2;
+    --color-sf-muted: #B5C5C7;
+    --color-sf-mint: #8BDFC5;
+    --color-sf-mint-soft: #B9EDDB;
+    --color-sf-deep-mint: #2D786A;
+    --color-sf-recording: #A44152;
 }
 
 :root {
     color-scheme: dark;
     font-family: Geist, Inter, ui-sans-serif, system-ui, sans-serif;
+    --sf-control-background: linear-gradient(135deg, #20574E, var(--color-sf-deep-mint));
+    --sf-user-turn-background: linear-gradient(135deg, #203C49, #21534B);
 }
 
 .speakflow-backdrop {
-    background: radial-gradient(ellipse at 50% 0%, #1a3347 0, var(--color-sf-night) 65%);
+    background: radial-gradient(ellipse at 50% 0%, var(--color-sf-surface) 0, var(--color-sf-night) 68%);
 }

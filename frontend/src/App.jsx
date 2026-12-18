@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
     autoSpeak: true,
     handsFree: false,
     voiceInputLanguage: 'en',
+    coachVoice: 'device',
     showTranslations: true
 };
 
@@ -49,6 +50,7 @@ function saveSettings(settings) {
 export default function App() {
     const [settings, setSettings] = useState(() => loadSettings());
     const [mode, setMode] = useState('talk');
+    const [scenarioRequest, setScenarioRequest] = useState('');
 
     useEffect(() => {
         saveSettings(settings);
@@ -68,6 +70,8 @@ export default function App() {
                         onOpenChat={() => setMode('chat')}
                         onOpenQuick={() => setMode('quick')}
                         onOpenPractice={() => setMode('practice')}
+                        scenarioRequest={scenarioRequest}
+                        onScenarioOpened={() => setScenarioRequest('')}
                     />
                 )}
                 {mode === 'chat' && (
@@ -76,7 +80,16 @@ export default function App() {
                 {mode === 'quick' && (
                     <Quick appState={settings} onExit={() => setMode('talk')} onSwitchMode={() => setMode('chat')} />
                 )}
-                {mode === 'practice' && <Practice onExit={() => setMode('talk')} />}
+                {mode === 'practice' && (
+                    <Practice
+                        settings={settings}
+                        onExit={() => setMode('talk')}
+                        onLive={request => {
+                            setScenarioRequest(request);
+                            setMode('talk');
+                        }}
+                    />
+                )}
             </Suspense>
         </main>
     );

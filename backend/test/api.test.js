@@ -3,7 +3,7 @@ const { once } = require('node:events');
 const http = require('node:http');
 const test = require('node:test');
 
-for (const name of ['GROQ_API_KEY', 'GEMINI_API_KEY', 'DATABASE_URL', 'DB_HOST', 'DB_USER', 'DB_NAME']) {
+for (const name of ['GROQ_API_KEY', 'GEMINI_API_KEY', 'DATABASE_URL', 'DB_HOST', 'DB_USER', 'DB_NAME', 'SPEAKFLOW_PILOT_PASSWORD', 'GROQ_TTS_VOICE']) {
     process.env[name] = '';
 }
 process.env.AI_PROVIDER = 'groq';
@@ -43,6 +43,8 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     let geminiCalls = 0;
     let lastChatRequest;
     let lastTranscriptionRequest;
+    let lastSpeechRequest;
+    const fakeWav = Buffer.from('RIFF-test-WAVE');
     const defaultTranscription = { text: phrase.original, segments: [{ no_speech_prob: 0.1 }] };
     let transcription = defaultTranscription;
     const mockProvider = http.createServer(async (req, res) => {
@@ -56,6 +58,10 @@ test('API conecta os fluxos de prática aos provedores', async t => {
             assert.match(body, /audio\.webm/);
             lastTranscriptionRequest = body;
             res.end(JSON.stringify(transcription));
+        } else if (req.url === '/openai/v1/audio/speech') {
+            lastSpeechRequest = JSON.parse(body);
+            res.setHeader('Content-Type', 'audio/wav');
+            res.end(fakeWav);
         } else if (req.url === '/openai/v1/chat/completions') {
             groqCalls += 1;
             lastChatRequest = JSON.parse(body);
@@ -63,7 +69,10 @@ test('API conecta os fluxos de prática aos provedores', async t => {
                 res.statusCode = 503;
                 res.end(JSON.stringify({ error: { message: 'Provedor indisponível' } }));
             } else {
-                const answer = body.includes('say it in English') ? phrase : chat;
+                const requestText = lastChatRequest.messages.at(-1).content;
+                const answer = body.includes('say it in English') ? phrase : requestText === 'Quero ensaiar uma entrevista.'
+                    ? { ...chat, scenarioStarted: true, reply: 'Can you tell me a little about yourself?' }
+                    : chat;
                 res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
             }
         } else if (req.url.startsWith('/v1beta/models/gemini-3.5-flash-lite:generateContent')) {
@@ -90,6 +99,9 @@ test('API conecta os fluxos de prática aos provedores', async t => {
         });
         const data = await response.json();
         assert.equal(response.status, status, JSON.stringify(data));
+        if (path === 'voice' && status === 200) {
+            assert.match(response.headers.get('server-timing'), /^transcribe;dur=\d+, reply;dur=\d+$/);
+        }
         return data;
     }
 
@@ -99,6 +111,7 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     assert.match((await post('chat', { message: '   ' }, 400)).error, /mensagem/);
     assert.equal((await post('voice', {}, 400)).code, 'NO_AUDIO');
     assert.equal((await post('transcribe', voice, 503)).code, 'STT_UNAVAILABLE');
+    assert.match((await post('speech', { text: 'Hello!' }, 503)).error, /chave/);
 
     process.env.GROQ_API_KEY = 'groq-local-test';
     process.env.GEMINI_API_KEY = 'gemini-local-test';
@@ -114,6 +127,35 @@ test('API conecta os fluxos de prática aos provedores', async t => {
     assert.equal(lastChatRequest.messages.some(turn => turn.content === 'historic turn 0'), false);
     assert.equal(lastChatRequest.model, 'openai/gpt-oss-20b');
     assert.doesNotMatch(lastChatRequest.messages[0].content, /speech-to-text transcript/);
+
+    const scenario = await post('chat', { message: 'Quero ensaiar uma entrevista.' });
+    assert.equal(scenario.scenarioStarted, true);
+    assert.match(scenario.reply, /about yourself/);
+    assert.match(lastChatRequest.messages[0].content, /speak directly as the student's counterpart/);
+
+    const firstLine = await post('chat', {
+        message: 'Quero ensaiar uma entrevista.', startScenario: true,
+        history: [{ role: 'model', content: 'Do you like coffee?' }]
+    });
+    assert.equal(firstLine.scenarioStarted, true);
+    assert.match(lastChatRequest.messages[0].content, /Speak as the OTHER person/);
+    assert.equal(lastChatRequest.messages.length, 2);
+
+    assert.match((await post('speech', { text: 'a'.repeat(201) }, 400)).error, /200/);
+    assert.equal(lastSpeechRequest, undefined);
+    const speech = await fetch(baseUrl + '/api/speech', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Can you tell me a little about yourself?' })
+    });
+    assert.equal(speech.status, 200);
+    assert.equal(speech.headers.get('content-type'), 'audio/wav');
+    assert.equal(speech.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(Buffer.from(await speech.arrayBuffer()), fakeWav);
+    assert.deepEqual(lastSpeechRequest, {
+        model: 'canopylabs/orpheus-v1-english', voice: 'troy',
+        input: 'Can you tell me a little about yourself?', response_format: 'wav'
+    });
 
     const translated = await post('translate', { text: phrase.original });
     assert.equal(translated.english, phrase.english);
@@ -154,6 +196,21 @@ test('API conecta os fluxos de prática aos provedores', async t => {
 
     process.env.GEMINI_API_KEY = '';
     assert.equal((await post('voice', voice, 502)).heard, phrase.original);
+});
+
+test('protege os recursos do piloto particular com a senha configurada', async t => {
+    process.env.SPEAKFLOW_PILOT_PASSWORD = 'senha-de-teste';
+    const app = createApp();
+    process.env.SPEAKFLOW_PILOT_PASSWORD = '';
+    const baseUrl = await start(http.createServer(app), t);
+
+    const denied = await fetch(baseUrl + '/api/health');
+    assert.equal(denied.status, 401);
+    assert.match(denied.headers.get('www-authenticate'), /^Basic realm="SpeakFlow"/);
+    const response = await fetch(baseUrl + '/api/health', {
+        headers: { Authorization: 'Basic ' + Buffer.from('speakflow:senha-de-teste').toString('base64') }
+    });
+    assert.equal(response.status, 200);
 });
 
 test('não apresenta a própria transcrição como tradução', () => {

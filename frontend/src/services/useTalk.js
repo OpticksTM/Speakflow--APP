@@ -7,6 +7,7 @@ import { sendChatMessage, sendVoiceMessage, transcribeAudio } from './api';
 import { startRecording, isRecordingSupported, blobToBase64 } from './audioRecorder';
 import { compareSpeech } from './speechMatch';
 import { withDailyOpening } from './dailyOpening';
+import useCoachVoice from './useCoachVoice';
 
 const STORAGE_KEY = 'speakflow_talk_v1';
 const MAX_SAVED_TURNS = 40;
@@ -19,7 +20,7 @@ function isBeginner(level) {
 // Quanto mais iniciante, mais devagar a IA fala
 function rateForLevel(level) {
     const key = String(level || '').toLowerCase();
-    if (isBeginner(key)) return 0.8;
+    if (isBeginner(key)) return 0.86;
     if (key.startsWith('avan')) return 1;
     return 0.9;
 }
@@ -64,7 +65,7 @@ function withoutReplacedTurn(turns, turnId) {
 
 // Histórico enviado à IA: o que você disse (em inglês, quando possível) e o que ela respondeu
 function buildHistory(turns) {
-    const start = turns.findLastIndex(turn => Number.isInteger(turn.dailyDay));
+    const start = turns.findLastIndex(turn => Number.isInteger(turn.dailyDay) || turn.scenarioStarted === true);
     return turns
         .slice(Math.max(0, start))
         .filter(turn => turn.status !== 'pending' && turn.status !== 'error')
@@ -102,6 +103,7 @@ function newId(prefix) {
 export default function useTalk(settings) {
     const [turns, setTurns] = useState(() => withDailyOpening(loadTurns(), settings?.topic));
     const [phase, setPhaseState] = useState('idle'); // idle | listening | processing | speaking | practicing
+    const { speak, stop: stopVoice, unlock: unlockSpeech, speechActive } = useCoachVoice(settings?.coachVoice);
     const [level, setLevel] = useState(0);
     const [practice, setPractice] = useState(null); // { turnId, heard, words, score }
     const [errorMessage, setErrorMessage] = useState('');
@@ -113,8 +115,6 @@ export default function useTalk(settings) {
     const phaseRef = useRef('idle');
     const recorderRef = useRef(null);
     const recordingAttemptRef = useRef(0);
-    const speakTokenRef = useRef(0);
-    const unlockedRef = useRef(false);
     const mountedRef = useRef(true);
     const practiceTargetRef = useRef(null);
     const lastLevelRef = useRef(0);
@@ -150,56 +150,10 @@ export default function useTalk(settings) {
         setPhaseState(next);
     }, []);
 
-    // ---------- Fala da IA (Text-to-Speech) ----------
-    const speak = useCallback((text, options = {}) => {
-        const { lang = 'en-US', rate = 0.9, onEnd } = options;
-        if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) {
-            if (onEnd) onEnd();
-            return;
-        }
-
-        window.speechSynthesis.cancel();
-        const token = speakTokenRef.current + 1;
-        speakTokenRef.current = token;
-
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = lang;
-        utterance.rate = rate;
-
-        const voices = window.speechSynthesis.getVoices();
-        const voice =
-            voices.find(v => v.lang.replace('_', '-') === lang) ||
-            voices.find(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-        if (voice) utterance.voice = voice;
-
-        // Só avisa o fim se esta ainda for a fala atual (cancelar uma fala não deve reiniciar o ciclo)
-        const done = () => {
-            if (speakTokenRef.current === token && onEnd) onEnd();
-        };
-        utterance.onend = done;
-        utterance.onerror = done;
-
-        window.speechSynthesis.speak(utterance);
-    }, []);
-
     const stopSpeaking = useCallback(() => {
-        speakTokenRef.current += 1;
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        stopVoice();
         if (phaseRef.current === 'speaking') setPhase('idle');
-    }, [setPhase]);
-
-    // iPhone/Safari só libera a voz depois de uma fala iniciada por um toque
-    const unlockSpeech = useCallback(() => {
-        if (unlockedRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-        try {
-            const silent = new SpeechSynthesisUtterance('');
-            silent.volume = 0;
-            window.speechSynthesis.speak(silent);
-            unlockedRef.current = true;
-        } catch {
-            // ignora
-        }
-    }, []);
+    }, [setPhase, stopVoice]);
 
     // Fala a resposta da IA e, no modo mãos livres, volta a ouvir sozinho
     const speakReply = useCallback((text) => {
@@ -226,7 +180,7 @@ export default function useTalk(settings) {
         const isPortuguese = data.userLanguage === 'pt';
 
         const userUpdate = isPortuguese
-            ? { heard, userLanguage: 'pt', english: userTranslation, portuguese: heard, correction: '' }
+            ? { heard, userLanguage: 'pt', english: data.scenarioStarted ? '' : userTranslation, portuguese: heard, correction: '' }
             : {
                 heard,
                 userLanguage: 'en',
@@ -246,7 +200,7 @@ export default function useTalk(settings) {
         };
 
         setTurns(prev => [
-            ...prev.map(turn => (turn.id === userTurnId ? { ...turn, ...userUpdate, status: 'done' } : turn)),
+            ...prev.map(turn => (turn.id === userTurnId ? { ...turn, ...userUpdate, scenarioStarted: data.scenarioStarted === true, status: 'done' } : turn)),
             aiTurn
         ]);
         setPractice(null);
@@ -280,21 +234,23 @@ export default function useTalk(settings) {
     }, [setPhase]);
 
     // ---------- Texto digitado ----------
-    const sendText = useCallback(async (rawText, replacesTurnId) => {
+    const sendText = useCallback(async (rawText, replacesTurnId, asScenario = false) => {
         const text = String(rawText || '').trim();
         if (!text) return;
         const current = phaseRef.current;
         if (current === 'processing' || current === 'listening' || current === 'practicing') return;
 
         stopSpeaking();
+        unlockSpeech();
         setErrorMessage('');
         setPhase('processing');
 
         const userTurnId = newId('user');
-        const history = buildHistory(withoutReplacedTurn(turnsRef.current, replacesTurnId));
+        const startScenario = asScenario || turnsRef.current.find(turn => turn.id === replacesTurnId)?.startScenario === true;
+        const history = startScenario ? [] : buildHistory(withoutReplacedTurn(turnsRef.current, replacesTurnId));
         setTurns(prev => [
             ...withoutReplacedTurn(prev, replacesTurnId),
-            { id: userTurnId, role: 'user', heard: text, status: 'pending', source: 'text' }
+            { id: userTurnId, role: 'user', heard: text, status: 'pending', source: 'text', startScenario }
         ]);
 
         try {
@@ -302,6 +258,7 @@ export default function useTalk(settings) {
             const data = await sendChatMessage({
                 message: text,
                 history,
+                startScenario,
                 persona: cfg.persona,
                 topic: cfg.topic,
                 level: cfg.level,
@@ -311,10 +268,10 @@ export default function useTalk(settings) {
         } catch (error) {
             if (mountedRef.current) handleSendError(userTurnId, error);
         }
-    }, [applyResult, handleSendError, setPhase, stopSpeaking]);
+    }, [applyResult, handleSendError, setPhase, stopSpeaking, unlockSpeech]);
 
     // ---------- Voz digitada pelo microfone ----------
-    const processVoice = useCallback(async ({ blob, mimeType }, language) => {
+    const processVoice = useCallback(async ({ blob, mimeType }, language, startScenario) => {
         if (!blob || blob.size < 1) {
             setPhase('idle');
             return;
@@ -322,8 +279,11 @@ export default function useTalk(settings) {
 
         setPhase('processing');
         const userTurnId = newId('user');
-        const history = buildHistory(turnsRef.current);
-        setTurns(prev => [...prev, { id: userTurnId, role: 'user', heard: '', status: 'pending', source: 'voice' }]);
+        const history = startScenario ? [] : buildHistory(turnsRef.current);
+        setTurns(prev => [
+            ...prev.filter(turn => !turn.needsReview),
+            { id: userTurnId, role: 'user', heard: '', status: 'pending', source: 'voice', startScenario }
+        ]);
 
         try {
             const audio = await blobToBase64(blob);
@@ -333,6 +293,7 @@ export default function useTalk(settings) {
                 mimeType,
                 language,
                 history,
+                startScenario,
                 persona: cfg.persona,
                 topic: cfg.topic,
                 level: cfg.level,
@@ -409,7 +370,7 @@ export default function useTalk(settings) {
         if (mode === 'practicing') {
             await processPractice(recording);
         } else {
-            await processVoice(recording, recorder.language);
+            await processVoice(recording, recorder.language, recorder.startScenario);
         }
     }, [processPractice, processVoice, setPhase]);
 
@@ -417,9 +378,10 @@ export default function useTalk(settings) {
         finishRecordingRef.current = finishRecording;
     }, [finishRecording]);
 
-    const startListening = useCallback(async (mode = 'talk') => {
+    const startListening = useCallback(async (mode = 'talk', inputLanguage, startScenario = false) => {
         const current = phaseRef.current;
         if (current === 'listening' || current === 'processing' || current === 'practicing') return;
+        if (!navigator.onLine) return;
 
         if (typeof window !== 'undefined' && window.isSecureContext === false) {
             setErrorMessage('O microfone só funciona em conexão segura (https) ou em localhost.');
@@ -436,7 +398,7 @@ export default function useTalk(settings) {
         setPhase(mode === 'practice' ? 'practicing' : 'listening');
 
         const attempt = ++recordingAttemptRef.current;
-        const language = settingsRef.current?.voiceInputLanguage === 'pt' ? 'pt' : 'en';
+        const language = (inputLanguage || settingsRef.current?.voiceInputLanguage) === 'pt' ? 'pt' : 'en';
         try {
             const recorder = await startRecording({
                 silenceMs: mode === 'talk' && isBeginner(settingsRef.current?.level) ? 2200 : undefined,
@@ -447,7 +409,7 @@ export default function useTalk(settings) {
                 recorder.cancel();
                 return;
             }
-            recorderRef.current = { ...recorder, language };
+            recorderRef.current = { ...recorder, language, startScenario };
         } catch (error) {
             if (attempt !== recordingAttemptRef.current) return;
             console.error('Erro ao iniciar a gravação:', error);
@@ -472,13 +434,18 @@ export default function useTalk(settings) {
         startListening('talk');
     }, [startListening]);
 
-    const practiceTurn = useCallback((turnId, phrase) => {
-        const turn = turnsRef.current.find(item => item.id === turnId);
-        const english = phrase || turn?.correction || turn?.english;
-        if (!turn || !english) return;
-        practiceTargetRef.current = { id: turnId, english };
+    const recordScenario = useCallback(language => startListening('talk', language, true), [startListening]);
+
+    const practicePhrase = useCallback((id, english) => {
+        if (!english || phaseRef.current === 'processing' || phaseRef.current === 'listening' || phaseRef.current === 'practicing') return;
+        practiceTargetRef.current = { id, english };
         startListening('practice');
     }, [startListening]);
+
+    const practiceTurn = useCallback((turnId, phrase) => {
+        const turn = turnsRef.current.find(item => item.id === turnId);
+        if (turn) practicePhrase(turnId, phrase || turn.correction || turn.english);
+    }, [practicePhrase]);
 
     const dismissTranscript = useCallback((turnId) => {
         setTurns(previous => previous.filter(turn => turn.id !== turnId));
@@ -488,7 +455,7 @@ export default function useTalk(settings) {
         const turn = turnsRef.current.find(item => item.id === turnId);
         if (!turn || !turn.heard) return;
         setTurns(prev => prev.filter(item => item.id !== turnId));
-        sendText(turn.heard);
+        sendText(turn.heard, undefined, turn.startScenario);
     }, [sendText]);
 
     const clearConversation = useCallback(() => {
@@ -543,13 +510,9 @@ export default function useTalk(settings) {
         return () => {
             mountedRef.current = false;
             recordingAttemptRef.current += 1;
-            speakTokenRef.current += 1;
             if (recorderRef.current) {
                 recorderRef.current.cancel();
                 recorderRef.current = null;
-            }
-            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
             }
         };
     }, []);
@@ -557,14 +520,17 @@ export default function useTalk(settings) {
     return {
         turns,
         phase,
+        speechActive,
         level,
         practice,
         errorMessage,
         clearError,
         voiceAvailable,
         toggleTalk,
+        recordScenario,
         sendText,
         practiceTurn,
+        practicePhrase,
         retryTurn,
         dismissTranscript,
         clearConversation,

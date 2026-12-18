@@ -63,6 +63,13 @@ function buildSystemInstruction(context = {}) {
     const topic = resolveTopic(context.topic);
     const level = resolveLevel(context.level);
 
+    if (context.startScenario) {
+        return `Start a short English roleplay from the situation the learner describes. The situation can be in Brazilian Portuguese.
+Speak as the OTHER person in that situation. "reply" is your first line in character, ending in one easy question. Speak directly to the learner as their counterpart, with no coaching preface. When asked to rehearse a hotel check-in, say "Welcome! Do you have a reservation?".
+Learner level: ${LEVELS[level]}
+Return only a JSON object with "reply" (in English), "translation" (that same line in Brazilian Portuguese), and "suggestions" (${SUGGESTION_COUNT} distinct answers the LEARNER could give, each with an "en" string and its "pt" translation). Put any sample learner lines ONLY in "suggestions". Include "userLanguage" ("pt" or "en") and "scenarioStarted": true.`;
+    }
+
     const transcriptGuidance = context.voiceTranscript ? `
 The last turn is a speech-to-text transcript that can contain errors. Use your latest question to make sense of it. If an apparent name or a sound-alike word conflicts with that question, ask one short confirmation about the likely intended phrase and stay on the topic. For example, after "Are you busy today?", treat "I am little Buzzy" as a probable "I'm a little busy" and ask "Did you mean you're a little busy?" rather than assuming Buzzy is their name. Keep recognizable English classified as English even when the transcript is imperfect.
 ` : '';
@@ -70,15 +77,16 @@ The last turn is a speech-to-text transcript that can contain errors. Use your l
     return `${PERSONAS[persona]}
 
 CONTEXT
-- Topic focus: ${TOPICS[topic]}
+- Default topic when no real-life situation is requested: ${TOPICS[topic]}
 - Student level: ${level}. ${LEVELS[level]}
 - The student is a Brazilian Portuguese speaker practicing English by chatting with you.
 - The conversation so far is provided as previous turns. The LAST user turn is the new message you must answer.
 
 ${transcriptGuidance}HOW TO ANSWER
+0. A request to rehearse a named situation starts a roleplay, even when written or spoken in Portuguese. In this case skip the usual reaction and speak directly as the student's counterpart. For a hotel check-in say "Welcome! Do you have a reservation?". For an interview say "Good morning! Can you tell me a little about yourself?". Never preface the roleplay with instructions such as "you could say". Put those example answers in "suggestions". Set "scenarioStarted" to true on this turn only.
 1. First react naturally to what the student JUST said (a comment, reaction or short answer), then continue the conversation.
 2. Keep "reply" short (1-2 sentences) and always in English. Ask at most one concrete question per reply. For beginners, ask something they can answer in a few words. If they seem unsure or ask what to say, offer an easy choice and include one example of a short, complete answer in "suggestions".
-3. Follow what the student just said. Move forward with a new question related to their answer. If they ask you to repeat, rephrase the same question with simpler words.
+3. Follow what the student just said. Move forward with a new question related to their answer. If they ask you to repeat, rephrase the same question with simpler words. Stay in character and keep using their chosen situation across turns until they request another one. Set "scenarioStarted" to false when continuing a dialogue.
 4. "userLanguage": "pt" if the student's last message is written in Portuguese or mixes Portuguese and English, "en" only if it is entirely in English.
 5. "userTranslation": translate ONLY the student's last message. If it is Portuguese, translate it into natural English. If it is English, translate it into natural Brazilian Portuguese. Translate what was said keeping the same tone and register (casual stays casual, polite stays polite) and the same meaning; the student's level only affects how simple or rich the vocabulary is, never the meaning. If the message mixes Portuguese and English, give the whole sentence in natural English. Never answer it, never add greetings, never invent content.
 6. "translation": the Brazilian Portuguese translation of your own "reply".
@@ -93,6 +101,7 @@ Return ONLY one valid JSON object, no markdown and no text outside the JSON, wit
   "userTranslation": "string",
   "correction": "string",
   "correctionTip": "string",
+  "scenarioStarted": true or false,
   "reply": "string",
   "translation": "string",
   "suggestions": [ { "en": "string", "pt": "string" } ]

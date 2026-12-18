@@ -32,9 +32,8 @@ const QUICK_STYLES = `
 }
 `;
 
-const GRADIENT_PRIMARY = 'linear-gradient(135deg, #24635c, #2c8579)';
-const GRADIENT_ROSE = 'linear-gradient(135deg, #e11d48, #f43f5e)';
-const GRADIENT_ACCENT = 'linear-gradient(135deg, #24635c, #2c8579)';
+const RECORDING_BACKGROUND = 'var(--color-sf-recording)';
+const CONTROL_BACKGROUND = 'var(--sf-control-background)';
 
 const EXAMPLES = [
     'Pode baixar o volume, por favor?',
@@ -167,7 +166,7 @@ function PillButton({ onClick, disabled, active, label, children }) {
                     ? 'sq-glow border-white/15 text-white'
                     : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 hover:text-white'
             }`}
-            style={active ? { background: GRADIENT_ROSE } : undefined}
+            style={active ? { background: RECORDING_BACKGROUND } : undefined}
         >
             {children}
             {label}
@@ -249,7 +248,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                         <BrandMark />
                         <div className="min-w-0 leading-tight">
                             <h2 className="text-[15px] font-semibold tracking-tight text-white">Frase rápida</h2>
-                            <p className="mt-0.5 text-xs text-slate-400">Fale em português, treine em inglês</p>
+                            <p className="mt-0.5 text-xs text-sf-muted">Fale em português, treine em inglês</p>
                         </div>
                         <div className="ml-1 hidden items-center gap-2 sm:flex">
                             <span className="rounded-full border border-sf-mint/20 bg-sf-mint/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sf-mint">
@@ -291,7 +290,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 <h3 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
                                     O que você quer dizer?
                                 </h3>
-                                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-400">
+                                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-sf-muted">
                                     Aperte <kbd className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">Espaço</kbd> e
                                     fale em português. Eu devolvo a frase em inglês para você ouvir e repetir.
                                 </p>
@@ -331,7 +330,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                         <div key={activeEntry.id} className="sq-rise flex flex-col gap-4">
                             <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
                                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Você disse</span>
-                                <p className="mt-1 text-sm italic leading-relaxed text-slate-400">{activeEntry.original}</p>
+                                <p className="mt-1 text-sm italic leading-relaxed text-sf-muted">{activeEntry.original}</p>
 
                                 <span className="mt-5 block text-[11px] font-semibold uppercase tracking-wider text-sf-mint/80">Diga em inglês</span>
                                 <p className="mt-1.5 text-2xl font-semibold leading-snug tracking-tight text-white sm:text-3xl">
@@ -369,14 +368,14 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                         <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${feedback.classes}`}>
                                             {practice.score}% das palavras reconhecidas
                                         </span>
-                                        <span className="text-xs text-slate-400">
+                                        <span className="text-xs text-sf-muted">
                                             Eu ouvi: <span className="italic text-slate-300">{practice.heard}</span>
                                         </span>
                                     </div>
                                 )}
 
                                 {activeEntry.tip && (
-                                    <p className="mt-4 flex items-start gap-2 border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-400">
+                                    <p className="mt-4 flex items-start gap-2 border-t border-white/10 pt-4 text-xs leading-relaxed text-sf-muted">
                                         <IconSpark className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sf-mint" />
                                         {activeEntry.tip}
                                     </p>
@@ -393,7 +392,7 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                         >
                                             <div>
                                                 <span className="text-[10px] font-semibold uppercase tracking-wider text-sf-mint">{alt.label}</span>
-                                                <p className="mt-1 text-sm font-medium leading-snug text-slate-100">{alt.en}</p>
+                                                <p className="mt-1 text-sm font-medium leading-snug text-sf-cream">{alt.en}</p>
                                             </div>
                                             <IconCircleButton
                                                 label={`Ouvir versão ${alt.label.toLowerCase()}`}
@@ -471,17 +470,17 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                     <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                             {isListening && (
-                                <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-rose-500/30" />
+                                <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-sf-recording/30" />
                             )}
                             <button
                                 type="button"
                                 onClick={isListening ? stopListening : () => startListening('pt')}
                                 disabled={isLoading}
                                 aria-label={isListening ? 'Parar gravação' : 'Gravar em português'}
-                                className={`relative inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full border border-white/15 px-6 text-xs font-semibold uppercase tracking-wide text-white transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                    isListening ? 'sq-glow' : 'shadow-lg shadow-sf-night/40'
+                                className={`relative inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-full border border-white/15 px-6 text-xs font-semibold uppercase tracking-wide transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    isListening ? 'sq-glow text-sf-cream' : 'text-sf-night shadow-lg shadow-sf-night/40'
                                 }`}
-                                style={{ background: isListening ? GRADIENT_ROSE : GRADIENT_PRIMARY }}
+                                style={{ background: isListening ? RECORDING_BACKGROUND : 'var(--color-sf-mint)' }}
                             >
                                 {isListening ? (
                                     <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">
@@ -510,14 +509,14 @@ export default function Quick({ appState, onExit, onSwitchMode }) {
                                 maxLength={600}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Ou digite em português..."
-                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+                                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-sf-cream placeholder-slate-500 focus:outline-none"
                             />
                             <button
                                 type="submit"
                                 disabled={!inputText.trim() || isLoading}
                                 aria-label="Traduzir"
                                 className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-md transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sf-mint/70 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100"
-                                style={{ background: GRADIENT_ACCENT }}
+                                style={{ background: CONTROL_BACKGROUND }}
                             >
                                 <IconSend className="h-4 w-4" />
                             </button>

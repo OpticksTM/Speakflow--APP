@@ -1,54 +1,76 @@
-<p align="center">
-  <img src="./frontend/public/speakflow-mark.webp" alt="Símbolo do SpeakFlow" width="104">
-</p>
+<h1 align="center">
+  <img src="./docs/brand/speakflow-cover.webp" alt="SpeakFlow com Alex, o petauro creme" width="960">
+</h1>
 
-# SpeakFlow
-
-Prática de inglês para falantes de português. Treine uma situação real, ouça como a frase soa e tente responder em voz alta.
-
-- **Treino guiado** — pratique no café, no aeroporto e em uma reunião. Cada cenário tem três interações. Ouça a pergunta, formule sua resposta de cabeça e veja um exemplo em inglês. O navegador guarda os cenários concluídos.
-- **Conversa por voz e chat** — a conversa por voz começa cada dia com uma pergunta curta e respostas completas para escolher, ouvir e repetir. Você também pode praticar por texto. A IA responde em inglês e oferece traduções e correções quando cabem. Se precisar de uma ideia, escolha **O que posso dizer?** para ver e ouvir uma sugestão de resposta. Selecione o idioma do microfone antes de falar. Quando uma transcrição precisa de revisão, você pode editar o texto antes de enviá-lo.
-- **Frase rápida** — escreva ou dite o que quer dizer e veja uma formulação natural em inglês, com alternativas quando disponíveis.
+O SpeakFlow é um guia de bolso para praticar inglês em conversas do dia a dia. Conte em português o que quer ensaiar e o Alex começa o diálogo em inglês. Quando faltar uma ideia, toque em **O que posso dizer?** para ver, ouvir e repetir respostas completas.
 
 ## Rodar localmente
 
-Use Node.js 22.12+ e npm. Na raiz do repositório:
+Você precisa de Git, **Node.js 22.12 ou superior** e npm. No terminal:
 
 ```bash
+git clone https://github.com/OpticksTM/Speakflow--APP.git speakflow
+cd speakflow
 npm ci --prefix backend
 npm ci --prefix frontend
 npm run build --prefix frontend
 npm start --prefix backend
 ```
 
-Abra [http://127.0.0.1:3000](http://127.0.0.1:3000) e escolha **Treino guiado** para começar sem chaves ou banco. A leitura em voz alta depende das vozes disponíveis no navegador ou no dispositivo.
+Se já tiver o repositório, abra um terminal na pasta que contém `frontend/` e `backend/` e comece pelo primeiro `npm ci`.
 
-### Ativar a IA
+Abra [http://127.0.0.1:3000](http://127.0.0.1:3000) e escolha **Cenários**. Você já pode praticar com diálogos prontos sem configurar chaves ou banco. O botão **Ouvir** usa as vozes disponíveis no aparelho por padrão. O reconhecimento pelo microfone depende da configuração da Groq.
 
-Copie `backend/.env.example` para `backend/.env`. Coloque a chave apenas nesse arquivo.
+## Configurar conversa e microfone
 
-| O que você quer praticar | O que configurar |
-| --- | --- |
-| Chat, texto na conversa por voz e tradução | `GROQ_API_KEY` ou `GEMINI_API_KEY` |
-| Microfone na conversa por voz e na opção **Repetir** | `GROQ_API_KEY` |
-| Histórico no PostgreSQL local | `DATABASE_URL` ou as variáveis `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` e `DB_NAME` |
-
-Você pode gerar as chaves no [console da Groq](https://console.groq.com/keys) ou no [Google AI Studio](https://aistudio.google.com/app/apikey). Com as duas chaves, o servidor começa pelo provedor definido em `AI_PROVIDER` e tenta o outro caso a primeira chamada falhe. A prática no navegador funciona com o histórico local mesmo sem PostgreSQL.
-
-### Desenvolvimento
-
-Em dois terminais, na raiz:
+Copie `backend/.env.example` para `backend/.env` se ainda não tiver esse arquivo.
 
 ```bash
-npm run dev --prefix backend
-npm run dev --prefix frontend
+cp backend/.env.example backend/.env
 ```
 
-Acesse a URL indicada pelo Vite. Ele encaminha `/api` ao backend local. Se alterar a porta do backend, defina `SPEAKFLOW_API_TARGET` no ambiente do Vite ou em `frontend/.env`. O frontend também aceita `VITE_API_URL` para uma API em outro endereço. Nesse caso, configure `CORS_ORIGIN` no backend com a origem do frontend.
+No PowerShell, use `Copy-Item backend/.env.example backend/.env`. Abra o arquivo `backend/.env` e preencha as variáveis dos recursos que quer usar. Mantenha as chaves nesse arquivo local.
+
+| Recurso | Configuração no backend |
+| --- | --- |
+| Conversa por texto e Frase rápida | `GROQ_API_KEY` ou `GEMINI_API_KEY` |
+| Microfone e reconhecimento da fala | `GROQ_API_KEY` |
+| Voz natural em inglês | `GROQ_API_KEY`. Ative **Voz natural do Alex** em **Ajustes**. O recurso é opcional e pode consumir créditos. |
+| Histórico no servidor | `DATABASE_URL` para um banco PostgreSQL disponível. O progresso dos cenários e as frases de revisão ficam no navegador. |
+
+No SpeakFlow, abra **Ajustes → Groq → Criar chave na Groq** para entrar no console oficial. Para usar o Gemini, gere a chave no [Google AI Studio](https://aistudio.google.com/app/apikey). Com as duas chaves configuradas, `AI_PROVIDER` escolhe qual provedor de conversa o servidor tenta primeiro.
+
+Reinicie o backend e toque em **Verificar configuração** no painel da Groq. A checagem confirma se o servidor encontrou a chave. Faça uma conversa curta no app para verificar se a Groq aceita a chave.
+
+## Desenvolver no VS Code
+
+Abra a pasta do repositório no VS Code. Depois de instalar as dependências, use dois terminais integrados.
+
+| Terminal | Comando |
+| --- | --- |
+| Backend | `npm run dev --prefix backend` |
+| Frontend | `npm run dev --prefix frontend` |
+
+Abra a URL exibida pelo Vite, normalmente [http://localhost:5173](http://localhost:5173). O Vite encaminha `/api` ao backend em `http://127.0.0.1:3000`. Se mudar `PORT` no backend, ajuste também `SPEAKFLOW_API_TARGET` em `frontend/.env` e reinicie o Vite. Se abrir o app pela porta 3000, rode o build novamente para ver mudanças no frontend.
+
+### Testes e build
 
 ```bash
 npm test --prefix backend
+npm test --prefix frontend
 npm run lint --prefix frontend
+npm run build --prefix frontend
 ```
 
-A interface principal fica em `frontend/`. A versão estática anterior continua na raiz do repositório.
+## Usar no celular
+
+Sirva a versão compilada por HTTPS em um endereço que o celular consiga acessar. Depois do primeiro acesso com internet, adicione o SpeakFlow à tela inicial pelo navegador. Os cenários com frases prontas e a revisão funcionam offline. A conversa com IA e o reconhecimento do microfone usam a rede.
+
+Para testar uma instalação individual por HTTPS com acesso privado, configure `SPEAKFLOW_PILOT_PASSWORD` no backend e entre com o usuário `speakflow`.
+
+## Praticar em poucos minutos
+
+- **Conversa livre** — diga ou escreva o que quer ensaiar. O Alex assume o outro papel e conversa em inglês. Se a transcrição estiver errada, você pode corrigi-la antes de enviar.
+- **Cenários** — comece no café, no aeroporto ou numa reunião. Ouça a pergunta, veja ideias de resposta e siga no seu ritmo.
+- **Frases para rever** — guarde uma frase que usaria de verdade e tente dizê-la em inglês na próxima revisão.
+- **Frase rápida** — escreva ou dite em português e veja como dizer em inglês.
